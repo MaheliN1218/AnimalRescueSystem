@@ -1,3 +1,5 @@
+package AnimalSystem.model;
+
 public abstract class User {
     protected String id;
     protected String name;
@@ -16,5 +18,5 @@ public abstract class User {
     public String getPhoneNumber() { return phoneNumber; }
     public String getEmail() { return email; }
 
-    public abstract String getContactSummary();
+    public abstract String getContactDetails();
 }
