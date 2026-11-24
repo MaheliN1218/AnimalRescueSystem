@@ -1,5 +1,3 @@
 package AnimalSystem.enums;
 
-public class TeamStatus {
-
-}
+public enum TeamStatus { AVAILABLE, ASSIGNED, UNAVAILABLE }
