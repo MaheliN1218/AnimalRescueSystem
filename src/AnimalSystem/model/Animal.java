@@ -3,12 +3,12 @@ package AnimalSystem.model;
 public class Animal {
     private String animalId;
     private String species;
-    private int age;
+    private String age;
 
     public Animal(String animalId, String species, int age){
         this.animalId= animalId;
         this.species=  species;
-        this.age= age;
+        this.age="undetermined";
     }
 
     public String getAnimalId(){
@@ -18,8 +18,11 @@ public class Animal {
     public String getSpecies(){
         return species;
     }
+    public void setAge(String age){
+        this.age= age;
+    }
 
-    public int age(){
+    public String getAge(){
         return age;
     }
 }
