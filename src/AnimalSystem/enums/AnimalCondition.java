@@ -5,7 +5,11 @@ public enum AnimalCondition {
 
     private final int severityWeight;
 
-    AnimalCondition(int severityWeight) { this.severityWeight = severityWeight; }
+    AnimalCondition(int severityWeight) {
+        this.severityWeight = severityWeight;
+    }
 
-    public int getSeverityWeight() { return severityWeight; }
+    public int getSeverityWeight() {
+        return severityWeight;
+    }
 }

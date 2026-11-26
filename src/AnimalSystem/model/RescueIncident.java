@@ -1,6 +1,5 @@
 package AnimalSystem.model;
 
-
 import AnimalSystem.enums.AnimalCondition;
 import AnimalSystem.enums.IncidentStatus;
 import AnimalSystem.enums.PriorityLevel;
@@ -19,7 +18,6 @@ public class RescueIncident {
     private IncidentStatus status;
     private AnimalCondition condition;
     private PriorityLevel priorityLevel;
-
 
     private final Reporter reporter;
     private final List<Animal> involvedAnimals = new ArrayList<>();
@@ -41,46 +39,72 @@ public class RescueIncident {
     }
 
     public String getIncidentId() {
-        return incidentId; }
+        return incidentId;
+    }
 
     public int getAnimalCount() {
-        return animalCount; }
+        return animalCount;
+    }
 
-    public static String getLocation() {
-        return location; }
+    public String getLocation() {
+        return location;
+    }
 
     public LocalDateTime getReportedOn() {
-        return reportedOn; }
+        return reportedOn;
+    }
 
     public void setReportedOn(LocalDateTime reportedOn) {
-        this.reportedOn = reportedOn; }
+        this.reportedOn = reportedOn;
+    }
 
     public boolean isEmergency() {
-        return emergency; }
+        return emergency;
+    }
+
     public int getPriorityScore() {
-        return priorityScore; }
+        return priorityScore;
+    }
+
     public IncidentStatus getStatus() {
-        return status; }
+        return status;
+    }
 
     public AnimalCondition getCondition() {
-        return condition; }
+        return condition;
+    }
+
     public void setCondition(AnimalCondition condition) {
-        this.condition = condition; }
+        this.condition = condition;
+    }
+
     public PriorityLevel getPriorityLevel() {
-        return priorityLevel; }
+        return priorityLevel;
+    }
+
     public Reporter getReporter() {
-        return reporter; }
+        return reporter;
+    }
+
     public List<Animal> getInvolvedAnimals() {
-        return involvedAnimals; }
+        return involvedAnimals;
+    }
+
     public List<Equipment> getToolsNeeded() {
-        return toolsNeeded; }
+        return toolsNeeded;
+    }
+
     public RescueTeam getAssignedTeam() {
-        return assignedTeam; }
+        return assignedTeam;
+    }
 
     public void addInvolvedAnimal(Animal animal) {
-        involvedAnimals.add(animal); }
+        involvedAnimals.add(animal);
+    }
+
     public void addToolsNeeded(Equipment item) {
-        toolsNeeded.add(item); }
+        toolsNeeded.add(item);
+    }
 
     public void setPriority(int score, PriorityLevel level) {
         this.priorityScore = score;
@@ -92,7 +116,9 @@ public class RescueIncident {
         this.status = IncidentStatus.ASSIGNED;
     }
 
-    public void updateStatus(IncidentStatus status) { this.status = status; }
+    public void updateStatus(IncidentStatus status) {
+        this.status = status;
+    }
 
     public boolean isPending() {
         return status == IncidentStatus.REPORTED || status == IncidentStatus.PENDING;
