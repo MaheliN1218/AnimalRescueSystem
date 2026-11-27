@@ -1,9 +1,10 @@
 package AnimalSystem.manager;
 
 import AnimalSystem.enums.IncidentStatus;
-import AnimalSystem.service.PriorityScoreCalculator;
 import AnimalSystem.model.RescueIncident;
 import AnimalSystem.model.RescueTeam;
+import AnimalSystem.service.PriorityScoreCalculator;
+import AnimalSystem.service.TeamMatcher;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -19,7 +20,7 @@ public class IncidentManager {
 
     public void registerIncident(RescueIncident incident) {
         if (incident == null) {
-            return;
+            return ;
         }
 
         priorityCalculator.evaluate(incident);
@@ -68,26 +69,12 @@ public class IncidentManager {
 
         for (RescueIncident incident : pending) {
             List<RescueTeam> suitable =
-                    findSuitableTeams(incident, new ArrayList<>(teams.values()));
+                    TeamMatcher.findSuitableTeams(incident, new ArrayList<>(teams.values()));
             if (!suitable.isEmpty()) {
                 RescueTeam chosen = suitable.get(0);
                 incident.assignTeam(chosen);
                 chosen.assignIncident(incident.getIncidentId());
             }
         }
-    }
-
-    private static List<RescueTeam> findSuitableTeams(RescueIncident incident, List<RescueTeam> rescueTeams) {
-        List<RescueTeam> suitable = new ArrayList<>();
-        if (incident == null || rescueTeams == null) {
-            return suitable;
-        }
-
-        for (RescueTeam team : rescueTeams) {
-            if (team != null && team.isAvailable()) {
-                suitable.add(team);
-            }
-        }
-        return suitable;
     }
 }
