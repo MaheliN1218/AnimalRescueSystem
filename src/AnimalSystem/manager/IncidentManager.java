@@ -1,26 +1,40 @@
 package AnimalSystem.manager;
 
 import AnimalSystem.enums.IncidentStatus;
+import AnimalSystem.exception.InvalidIncidentException;
 import AnimalSystem.model.RescueIncident;
 import AnimalSystem.model.RescueTeam;
 import AnimalSystem.service.PriorityScoreCalculator;
 import AnimalSystem.service.TeamMatcher;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 public class IncidentManager {
-    private final Map<String, RescueIncident> incidents = new LinkedHashMap<>();
-    private final Map<String, RescueTeam> teams = new LinkedHashMap<>();
+    private final Map<String, RescueIncident> incidents = Collections.synchronizedMap(new LinkedHashMap<>());
+    private final Map<String, RescueTeam> teams = Collections.synchronizedMap(new LinkedHashMap<>());
 
     private final PriorityScoreCalculator priorityCalculator = new PriorityScoreCalculator();
 
-    public void registerIncident(RescueIncident incident) {
+    public synchronized void registerIncident(RescueIncident incident) throws InvalidIncidentException {
         if (incident == null) {
-            return ;
+            throw new InvalidIncidentException("Incident record cannot be null.");
+        }
+
+        if (incident.getIncidentId() == null || incident.getIncidentId().trim().isEmpty()) {
+            throw new InvalidIncidentException("Incident ID is required and cannot be empty.");
+        }
+
+        if (incident.getAnimalCount() <= 0) {
+            throw new InvalidIncidentException("Animal count must be at least 1. Provided: " + incident.getAnimalCount());
+        }
+
+        if (incident.getLocation() == null || incident.getLocation().trim().isEmpty()) {
+            throw new InvalidIncidentException("Incident location is required.");
         }
 
         priorityCalculator.evaluate(incident);
@@ -31,7 +45,46 @@ public class IncidentManager {
         incidents.put(incident.getIncidentId(), incident);
     }
 
-    public void registerTeam(RescueTeam team) {
+
+    public void processIncidentsConcurrently(List<RescueIncident> reports) {
+        if (reports == null || reports.isEmpty()) {
+            return;
+        }
+
+        List<Thread> workers = new ArrayList<>();
+
+        for (RescueIncident incident : reports) {
+            Thread worker = new Thread(() -> {
+                String threadName = Thread.currentThread().getName();
+                System.out.printf("[%s] Prioritizing & registering incident: %s%n",
+                        threadName, incident.getIncidentId());
+
+                try {
+                    registerIncident(incident);
+                    System.out.printf("[%s] Completed incident: %s | Priority: %s (%d pts)%n",
+                            threadName, incident.getIncidentId(),
+                            incident.getPriorityLevel(), incident.getPriorityScore());
+                } catch (InvalidIncidentException e) {
+                    System.err.printf("[%s] Validation failed for %s: %s%n",
+                            threadName, incident.getIncidentId(), e.getMessage());
+                }
+            });
+
+            workers.add(worker);
+            worker.start();
+        }
+
+        for (Thread worker : workers) {
+            try {
+                worker.join();
+            } catch (InterruptedException e) {
+                System.err.println("Thread execution interrupted: " + e.getMessage());
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    public synchronized void registerTeam(RescueTeam team) {
         if (team != null) {
             teams.put(team.getTeamId(), team);
         }
@@ -46,31 +99,37 @@ public class IncidentManager {
     }
 
     public List<RescueIncident> getAllIncidents() {
-        return new ArrayList<>(incidents.values());
+        synchronized (incidents) {
+            return new ArrayList<>(incidents.values());
+        }
     }
 
     public List<RescueTeam> getAllTeams() {
-        return new ArrayList<>(teams.values());
+        synchronized (teams) {
+            return new ArrayList<>(teams.values());
+        }
     }
 
     public List<RescueIncident> getAllPendingIncidents() {
         List<RescueIncident> pending = new ArrayList<>();
-        for (RescueIncident i : incidents.values()) {
-            if (i.isPending()) {
-                pending.add(i);
+        synchronized (incidents) {
+            for (RescueIncident i : incidents.values()) {
+                if (i.isPending()) {
+                    pending.add(i);
+                }
             }
         }
         return pending;
     }
 
-    public void autoMatchPendingIncidents() {
+    public synchronized void autoMatchPendingIncidents() {
         List<RescueIncident> pending = getAllPendingIncidents();
         pending.sort(Comparator.comparingInt(RescueIncident::getPriorityScore).reversed());
 
         for (RescueIncident incident : pending) {
             List<RescueTeam> suitable =
-                    TeamMatcher.findSuitableTeams(incident, new ArrayList<>(teams.values()));
-            if (!suitable.isEmpty()) {
+                    TeamMatcher.findSuitableTeams(incident, getAllTeams());
+            if (suitable.isEmpty() == false) {
                 RescueTeam chosen = suitable.get(0);
                 incident.assignTeam(chosen);
                 chosen.assignIncident(incident.getIncidentId());
