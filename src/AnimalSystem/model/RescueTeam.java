@@ -1,5 +1,6 @@
 package AnimalSystem.model;
 
+import AnimalSystem.enums.AnimalType;
 import AnimalSystem.enums.TeamStatus;
 
 import java.util.ArrayList;
@@ -11,7 +12,9 @@ public class RescueTeam {
     private String teamId;
     private String teamName;
     private int maxWorkload;
+    private Set<AnimalType> supportedAnimalTypes = new HashSet<>();
     private Set<String> rescueSkills = new HashSet<>();
+    private List<Equipment> equipmentList = new ArrayList<>();
     private List<String> ongoingIncidents = new ArrayList<>();
     private TeamStatus status;
 
@@ -33,7 +36,10 @@ public class RescueTeam {
     }
 
     public void assignIncident(String incidentId) {
-        if (incidentId != null && !this.ongoingIncidents.contains(incidentId)) {
+        boolean isValidId = incidentId != null;
+        boolean isAlreadyAssigned = this.ongoingIncidents.contains(incidentId);
+
+        if (isValidId && isAlreadyAssigned == false) {
             this.ongoingIncidents.add(incidentId);
         }
         if (this.ongoingIncidents.size() >= this.maxWorkload) {
@@ -48,10 +54,35 @@ public class RescueTeam {
         }
     }
 
+    public void addSupportedAnimalType(AnimalType type) {
+        if (type != null) {
+            this.supportedAnimalTypes.add(type);
+        }
+    }
+
     public void addSkill(String skill) {
-        if (skill != null && !skill.trim().isEmpty()) {
+        boolean isValidSkill = skill != null && skill.trim().isEmpty() == false;
+        if (isValidSkill) {
             this.rescueSkills.add(skill.trim());
         }
+    }
+
+    public void addEquipment(Equipment equipment) {
+        if (equipment != null) {
+            this.equipmentList.add(equipment);
+        }
+    }
+
+    public boolean hasEquipment(String equipmentName) {
+        if (equipmentName == null) {
+            return false;
+        }
+        for (Equipment eq : equipmentList) {
+            if (eq.getName().equalsIgnoreCase(equipmentName)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public String getTeamId() {
@@ -66,8 +97,16 @@ public class RescueTeam {
         return this.maxWorkload;
     }
 
+    public Set<AnimalType> getSupportedAnimalTypes() {
+        return this.supportedAnimalTypes;
+    }
+
     public Set<String> getRescueSkills() {
         return this.rescueSkills;
+    }
+
+    public List<Equipment> getEquipmentList() {
+        return this.equipmentList;
     }
 
     public List<String> getOngoingIncidents() {

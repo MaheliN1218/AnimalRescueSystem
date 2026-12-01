@@ -37,6 +37,15 @@ public class IncidentManager {
             throw new InvalidIncidentException("Incident location is required.");
         }
 
+        if (incident.getReporter() != null) {
+            String phoneDigits = incident.getReporter().getPhone() != null
+                    ? incident.getReporter().getPhone().replaceAll("\\D", "")
+                    : "";
+            if (phoneDigits.length() != 10) {
+                throw new InvalidIncidentException("Phone number must contain exactly 10 digits. Provided: " + incident.getReporter().getPhone());
+            }
+        }
+
         priorityCalculator.evaluate(incident);
 
         if (incident.getStatus() == IncidentStatus.REPORTED) {
@@ -44,7 +53,6 @@ public class IncidentManager {
         }
         incidents.put(incident.getIncidentId(), incident);
     }
-
 
     public void processIncidentsConcurrently(List<RescueIncident> reports) {
         if (reports == null || reports.isEmpty()) {
@@ -56,13 +64,11 @@ public class IncidentManager {
         for (RescueIncident incident : reports) {
             Thread worker = new Thread(() -> {
                 String threadName = Thread.currentThread().getName();
-                System.out.printf("[%s] Prioritizing & registering incident: %s%n",
-                        threadName, incident.getIncidentId());
+
 
                 try {
                     registerIncident(incident);
-                    System.out.printf("[%s] Completed incident: %s | Priority: %s (%d pts)%n",
-                            threadName, incident.getIncidentId(),
+                    System.out.printf(" Completed incident: %s | Priority: %s (%d pts)%n", incident.getIncidentId(),
                             incident.getPriorityLevel(), incident.getPriorityScore());
                 } catch (InvalidIncidentException e) {
                     System.err.printf("[%s] Validation failed for %s: %s%n",
@@ -126,14 +132,27 @@ public class IncidentManager {
         List<RescueIncident> pending = getAllPendingIncidents();
         pending.sort(Comparator.comparingInt(RescueIncident::getPriorityScore).reversed());
 
+        int matchCount = 0;
         for (RescueIncident incident : pending) {
-            List<RescueTeam> suitable =
-                    TeamMatcher.findSuitableTeams(incident, getAllTeams());
+            List<RescueTeam> suitable = TeamMatcher.findSuitableTeams(incident, getAllTeams());
             if (suitable.isEmpty() == false) {
                 RescueTeam chosen = suitable.get(0);
                 incident.assignTeam(chosen);
                 chosen.assignIncident(incident.getIncidentId());
+                incident.updateStatus(IncidentStatus.ASSIGNED);
+                matchCount++;
+
+                // Console output for team assignment tracking
+                System.out.printf("[Team Assigned] Incident %s (Priority: %s, Score: %d) -> Assigned to Team %s (%s)%n",
+                        incident.getIncidentId(), incident.getPriorityLevel(), incident.getPriorityScore(),
+                        chosen.getTeamId(), chosen.getTeamName());
+            } else {
+                System.out.printf("[Pending Queue] No available team for Incident %s (Priority: %s)%n",
+                        incident.getIncidentId(), incident.getPriorityLevel());
             }
         }
+        System.out.printf("Auto-matching finished. %d total team assignments completed.%n%n", matchCount);
     }
+
+
 }
