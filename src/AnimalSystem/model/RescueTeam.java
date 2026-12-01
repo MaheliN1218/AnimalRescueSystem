@@ -15,6 +15,7 @@ public class RescueTeam {
     private Set<AnimalType> supportedAnimalTypes = new HashSet<>();
     private Set<String> rescueSkills = new HashSet<>();
     private List<Equipment> equipmentList = new ArrayList<>();
+    private List<TeamMember> members = new ArrayList<>();
     private List<String> ongoingIncidents = new ArrayList<>();
     private TeamStatus status;
 
@@ -73,6 +74,12 @@ public class RescueTeam {
         }
     }
 
+    public void addMember(TeamMember member) {
+        if (member != null) {
+            this.members.add(member);
+        }
+    }
+
     public boolean hasEquipment(String equipmentName) {
         if (equipmentName == null) {
             return false;
@@ -107,6 +114,10 @@ public class RescueTeam {
 
     public List<Equipment> getEquipmentList() {
         return this.equipmentList;
+    }
+
+    public List<TeamMember> getMembers() {
+        return this.members;
     }
 
     public List<String> getOngoingIncidents() {

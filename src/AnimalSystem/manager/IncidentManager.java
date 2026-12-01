@@ -154,5 +154,18 @@ public class IncidentManager {
         System.out.printf("Auto-matching finished. %d total team assignments completed.%n%n", matchCount);
     }
 
+    public synchronized boolean updateIncidentStatus(String incidentId, IncidentStatus newStatus) {
+        RescueIncident incident = incidents.get(incidentId);
+        if (incident == null || newStatus == null) {
+            return false;
+        }
 
-}
+        incident.updateStatus(newStatus);
+
+        // Free team capacity if incident is completed or cancelled
+        if ((newStatus == IncidentStatus.RESOLVED || newStatus == IncidentStatus.CANCELLED)
+                && incident.getAssignedTeam() != null) {
+            incident.getAssignedTeam().completeIncident(incidentId);
+        }
+        return true;
+    }}
