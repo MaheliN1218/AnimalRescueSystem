@@ -1,7 +1,6 @@
 package AnimalSystem.service;
 
 import AnimalSystem.enums.AnimalType;
-import AnimalSystem.enums.PriorityLevel;
 import AnimalSystem.model.Animal;
 import AnimalSystem.model.Equipment;
 import AnimalSystem.model.RescueIncident;
@@ -27,7 +26,6 @@ public class TeamMatcher {
                 continue;
             }
 
-
             boolean supportsAnimals = true;
             for (Animal animal : incident.getInvolvedAnimals()) {
                 boolean hasSupportedTypesConfigured = team.getSupportedAnimalTypes().isEmpty() == false;
@@ -42,10 +40,11 @@ public class TeamMatcher {
                 continue;
             }
 
-
-            if (hasAllRequiredSkills(team, requiredSkills) == false) {
+            // Check if team has at least primary animal handling skill or primary required skill
+            if (hasMatchingSkill(team, requiredSkills) == false) {
                 continue;
             }
+
             boolean hasRequiredEquipment = true;
             for (Equipment tool : incident.getToolsNeeded()) {
                 if (team.hasEquipment(tool.getName()) == false) {
@@ -97,7 +96,7 @@ public class TeamMatcher {
         return skills;
     }
 
-    private static boolean hasAllRequiredSkills(RescueTeam team, List<String> requiredSkills) {
+    private static boolean hasMatchingSkill(RescueTeam team, List<String> requiredSkills) {
         if (requiredSkills.isEmpty()) {
             return true;
         }
@@ -107,19 +106,15 @@ public class TeamMatcher {
             return false;
         }
 
+        // Returns true if team possesses at least one of the core required skills (e.g. animal handling)
         for (String req : requiredSkills) {
-            boolean matched = false;
             for (String ts : teamSkills) {
                 if (ts.equalsIgnoreCase(req)) {
-                    matched = true;
-                    break;
+                    return true;
                 }
-            }
-            if (matched == false) {
-                return false;
             }
         }
 
-        return true;
+        return false;
     }
 }
