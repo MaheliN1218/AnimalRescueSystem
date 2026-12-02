@@ -127,4 +127,18 @@ public class RescueIncident {
     public boolean isCompleted() {
         return status == IncidentStatus.RESOLVED || status == IncidentStatus.CANCELLED;
     }
+
+    public String getRequiredEquipment() {
+        if (toolsNeeded.isEmpty()) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < toolsNeeded.size(); i++) {
+            sb.append(toolsNeeded.get(i).getName());
+            if (i < toolsNeeded.size() - 1) {
+                sb.append(", ");
+            }
+        }
+        return sb.toString();
+    }
 }
