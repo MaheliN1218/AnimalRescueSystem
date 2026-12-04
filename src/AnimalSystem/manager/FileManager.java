@@ -2,137 +2,281 @@ package AnimalSystem.manager;
 
 import AnimalSystem.enums.AnimalCondition;
 import AnimalSystem.enums.AnimalType;
-import AnimalSystem.exception.InvalidIncidentException;
-import AnimalSystem.model.Animal;
-import AnimalSystem.model.Reporter;
-import AnimalSystem.model.RescueIncident;
-
-import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
-import java.io.IOException;
-import java.io.PrintWriter;
+import AnimalSystem.enums.IncidentStatus;
+import AnimalSystem.enums.TeamStatus;
+import AnimalSystem.model.*;
+import java.io.*;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 public class FileManager {
+    private static final Logger LOGGER = Logger.getLogger(FileManager.class.getName());
+
+    public static boolean saveAllIncidentsToCSV(String filePath, List<RescueIncident> incidents) {
+        try (PrintWriter writer = new PrintWriter(new FileWriter(filePath))) {
+            writer.println("incidentId,animalCount,location,isEmergency,condition,species,animalType,status,teamId,reporterId,reporterName,reporterPhone,isStaff,toolsNeeded");
+            for (RescueIncident inc : incidents) {
+                String species = inc.getInvolvedAnimals().isEmpty() ? "Unknown" : inc.getInvolvedAnimals().get(0).getSpecies();
+                String animalType = inc.getInvolvedAnimals().isEmpty() ? "OTHER" : inc.getInvolvedAnimals().get(0).getType().name();
+                String teamId = inc.getAssignedTeam() != null ? inc.getAssignedTeam().getTeamId() : "";
+                Reporter r = inc.getReporter();
+                List<String> tools = inc.getToolsNeeded().stream().map(Equipment::getName).collect(Collectors.toList());
+                String toolsStr = String.join(";", tools);
+                writer.printf("%s,%d,\"%s\",%b,%s,\"%s\",%s,%s,%s,%s,\"%s\",%s,%b,\"%s\"%n",
+                        inc.getIncidentId(),
+                        inc.getAnimalCount(),
+                        escapeCsv(inc.getLocation()),
+                        inc.isEmergency(),
+                        inc.getCondition().name(),
+                        escapeCsv(species),
+                        animalType,
+                        inc.getStatus().name(),
+                        teamId,
+                        r != null ? r.getReporterId() : "",
+                        r != null ? escapeCsv(r.getName()) : "",
+                        r != null ? r.getPhone() : "",
+                        r != null && r.isStaff(),
+                        escapeCsv(toolsStr));
+            }
+            return true;
+        } catch (IOException e) {
+            LOGGER.log(Level.SEVERE, "Failed to save incidents CSV: " + e.getMessage(), e);
+            return false;
+        }
+    }
 
     public static int loadIncidentsFromCSV(String filePath, IncidentManager manager) {
         int count = 0;
-        try (BufferedReader br = new BufferedReader(new FileReader(filePath))) {
+        File file = new File(filePath);
+        if (!file.exists()) return 0;
+        try (BufferedReader br = new BufferedReader(new FileReader(file))) {
             String line;
             boolean isHeader = true;
-
             while ((line = br.readLine()) != null) {
-                if (isHeader) {
-                    isHeader = false;
-                    continue;
-                }
-
-                String[] data = line.split(",");
-                if (data.length < 5) {
-                    continue;
-                }
-
+                if (isHeader) { isHeader = false; continue; }
+                if (line.trim().isEmpty()) continue;
+                List<String> data = parseCsvLine(line);
+                if (data.size() < 5) continue;
                 try {
-                    String incidentId = data[0].trim();
-                    String species = "Wild Animal";
-                    int animalCount = 1;
-                    String location = "";
-                    boolean isEmergency = false;
-                    String conditionStr = "DISPLACED";
-
-                    try {
-                        animalCount = Integer.parseInt(data[1].trim());
-                        location = data[2].trim();
-                        isEmergency = Boolean.parseBoolean(data[3].trim());
-                        conditionStr = data[4].trim();
-                    } catch (NumberFormatException e) {
-                        species = data[1].trim();
-                        conditionStr = data[3].trim();
-                        location = data[4].trim();
-                        if (data.length > 5) {
-                            try { animalCount = Integer.parseInt(data[5].trim()); } catch (NumberFormatException ignored) {}
-                        }
-                        if (data.length > 6) {
-                            isEmergency = Boolean.parseBoolean(data[6].trim());
-                        }
+                    String incidentId = data.get(0).trim();
+                    int animalCount = Integer.parseInt(data.get(1).trim());
+                    String location = data.get(2).trim();
+                    boolean isEmergency = Boolean.parseBoolean(data.get(3).trim());
+                    AnimalCondition condition = AnimalCondition.valueOf(data.get(4).trim().toUpperCase());
+                    Reporter reporter;
+                    if (data.size() >= 13) {
+                        String repId = data.get(9).trim().isEmpty() ? "REP-" + incidentId : data.get(9).trim();
+                        String repName = data.get(10).trim().isEmpty() ? "Reporter" : data.get(10).trim();
+                        String repPhone = data.get(11).trim().isEmpty() ? "0771234567" : data.get(11).trim();
+                        boolean isStaff = Boolean.parseBoolean(data.get(12).trim());
+                        reporter = new Reporter(repId, repName, repPhone, isStaff);
+                    } else {
+                        reporter = new Reporter("REP-" + incidentId, "CSV Intake", "0771234567", false);
                     }
-
-                    Reporter reporter = new Reporter("REP-CSV-" + (++count), "CSV Reporter", "0771234567", "csv@rescue.lk", false);
                     RescueIncident incident = new RescueIncident(incidentId, animalCount, location, isEmergency, reporter);
-
-                    try {
-                        incident.setCondition(AnimalCondition.valueOf(conditionStr.toUpperCase()));
-                    } catch (IllegalArgumentException e) {
-                        incident.setCondition(AnimalCondition.DISPLACED);
+                    incident.setCondition(condition);
+                    if (data.size() > 5 && !data.get(5).trim().isEmpty()) {
+                        String speciesStr = data.get(5).trim();
+                        AnimalType type = data.size() > 6 && !data.get(6).trim().isEmpty()
+                                ? AnimalType.valueOf(data.get(6).trim().toUpperCase())
+                                : AnimalType.OTHER;
+                        incident.addInvolvedAnimal(new Animal("A-" + incidentId, speciesStr, type));
                     }
-
-                    AnimalType type = AnimalType.MAMMAL;
-                    if (species.equalsIgnoreCase("owl") || species.equalsIgnoreCase("duckling") || species.equalsIgnoreCase("bird")) {
-                        type = AnimalType.BIRD;
+                    if (data.size() > 13 && !data.get(13).trim().isEmpty()) {
+                        for (String toolName : data.get(13).split(";")) {
+                            if (!toolName.isBlank()) {
+                                incident.addToolsNeeded(new Equipment("EQ-REQ-" + incidentId, toolName.trim(), "Required"));
+                            }
+                        }
                     }
-
-                    incident.addInvolvedAnimal(new Animal("A-" + incidentId, species, type));
                     manager.registerIncident(incident);
 
-                } catch (InvalidIncidentException e) {
-                    System.err.println("[Skip CSV Row] Validation error: " + e.getMessage());
+                    IncidentStatus savedStatus = (data.size() > 7 && !data.get(7).trim().isEmpty())
+                            ? IncidentStatus.valueOf(data.get(7).trim().toUpperCase())
+                            : IncidentStatus.ASSIGNED;
+
+                    if (data.size() > 8 && !data.get(8).trim().isEmpty()) {
+                        String teamId = data.get(8).trim();
+                        RescueTeam team = manager.getTeam(teamId);
+                        if (team != null) {
+                            incident.setAssignedTeamDirectly(team);
+                            if (!savedStatus.isTerminal()) {
+                                team.assignIncident(incidentId);
+                            }
+                        }
+                    }
+
+                    if (data.size() > 7 && !data.get(7).trim().isEmpty()) {
+                        incident.updateStatus(savedStatus);
+                    }
+                    count++;
                 } catch (Exception e) {
-                    System.err.println("[Skip CSV Row] Failed to parse line: " + e.getMessage());
+                    LOGGER.log(Level.WARNING, "Skipped invalid CSV incident row: " + e.getMessage());
                 }
             }
-            System.out.println("Done reading file. Loaded " + count + " unique incidents.");
         } catch (IOException e) {
-            System.err.println("Error reading CSV file: " + e.getMessage());
+            LOGGER.log(Level.SEVERE, "Error reading CSV file: " + e.getMessage(), e);
         }
         return count;
     }
 
-    public static void saveIncidentToCSV(String filePath, RescueIncident incident) {
-        if (incident == null) {
-            return;
-        }
-
-        File file = new File(filePath);
-        boolean writeHeader = !file.exists() || file.length() == 0;
-
-        try (PrintWriter writer = new PrintWriter(new FileWriter(file, true))) {
-            if (writeHeader) {
-                writer.println("incidentId,animalCount,location,isEmergency,condition");
+    public static void saveAllTeamsToCSV(String filePath, List<RescueTeam> teams) {
+        try (PrintWriter writer = new PrintWriter(new FileWriter(filePath))) {
+            writer.println("teamId,teamName,maxWorkload,status,supportedTypes,equipment,members,rescueSkills");
+            for (RescueTeam team : teams) {
+                List<String> typeNames = team.getSupportedAnimalTypes().stream().map(Enum::name).collect(Collectors.toList());
+                List<String> eqItems = team.getEquipmentList().stream().map(eq -> eq.getName() + ":" + eq.getCategory()).collect(Collectors.toList());
+                List<String> memItems = team.getMembers().stream().map(m -> m.getName() + ":" + m.getPhoneNumber() + ":" + m.getExpertise()).collect(Collectors.toList());
+                List<String> skills = new ArrayList<>(team.getRescueSkills());
+                writer.printf("%s,\"%s\",%d,%s,\"%s\",\"%s\",\"%s\",\"%s\"%n",
+                        escapeCsv(team.getTeamId()),
+                        escapeCsv(team.getTeamName()),
+                        team.getMaxWorkload(),
+                        team.getStatus().name(),
+                        escapeCsv(String.join(";", typeNames)),
+                        escapeCsv(String.join(";", eqItems)),
+                        escapeCsv(String.join(";", memItems)),
+                        escapeCsv(String.join(";", skills)));
             }
-
-            String conditionStr = incident.getCondition() != null ? incident.getCondition().name() : "DISPLACED";
-
-            writer.printf("%s,%d,%s,%b,%s%n",
-                    incident.getIncidentId(),
-                    incident.getAnimalCount(),
-                    incident.getLocation(),
-                    incident.isEmergency(),
-                    conditionStr);
-
         } catch (IOException e) {
-            System.err.println("Failed to append incident to CSV: " + e.getMessage());
+            LOGGER.log(Level.SEVERE, "Failed to save teams to CSV: " + e.getMessage(), e);
         }
+    }
+
+    public static int loadTeamsFromCSV(String filePath, IncidentManager manager) {
+        int count = 0;
+        File file = new File(filePath);
+        if (!file.exists()) return 0;
+        try (BufferedReader br = new BufferedReader(new FileReader(file))) {
+            String line;
+            boolean isHeader = true;
+            while ((line = br.readLine()) != null) {
+                if (isHeader) { isHeader = false; continue; }
+                if (line.trim().isEmpty()) continue;
+                List<String> parts = parseCsvLine(line);
+                if (parts.size() < 4) continue;
+                try {
+                    String teamId = parts.get(0).trim();
+                    String teamName = parts.get(1).trim();
+                    int maxWorkload = Integer.parseInt(parts.get(2).trim());
+                    TeamStatus status = TeamStatus.valueOf(parts.get(3).trim().toUpperCase());
+                    RescueTeam team = new RescueTeam(teamId, teamName, maxWorkload, status);
+                    if (parts.size() > 4 && !parts.get(4).trim().isEmpty()) {
+                        for (String t : parts.get(4).split(";")) {
+                            try { team.addSupportedAnimalType(AnimalType.valueOf(t.trim().toUpperCase())); } catch (Exception ignored) {}
+                        }
+                    }
+                    if (parts.size() > 5 && !parts.get(5).trim().isEmpty()) {
+                        for (String eq : parts.get(5).split(";")) {
+                            String[] eqParts = eq.split(":");
+                            if (eqParts.length == 2) {
+                                team.addEquipment(new Equipment("EQ-" + teamId + "-" + (team.getEquipmentList().size() + 1),
+                                        eqParts[0].trim(), eqParts[1].trim()));
+                            }
+                        }
+                    }
+                    if (parts.size() > 6 && !parts.get(6).trim().isEmpty()) {
+                        for (String mem : parts.get(6).split(";")) {
+                            String[] memParts = mem.split(":");
+                            if (memParts.length == 3) {
+                                team.addMember(new TeamMember("M-" + teamId + "-" + (team.getMembers().size() + 1),
+                                        memParts[0].trim(), memParts[1].trim(), memParts[2].trim()));
+                            }
+                        }
+                    }
+                    if (parts.size() > 7 && !parts.get(7).trim().isEmpty()) {
+                        for (String sk : parts.get(7).split(";")) {
+                            team.addSkill(sk.trim());
+                        }
+                    }
+                    manager.registerTeam(team);
+                    count++;
+                } catch (Exception e) {
+                    LOGGER.log(Level.WARNING, "Skipped invalid team row: " + e.getMessage());
+                }
+            }
+        } catch (IOException e) {
+            LOGGER.log(Level.SEVERE, "Error reading teams CSV: " + e.getMessage(), e);
+        }
+        return count;
     }
 
     public static void generateRescueReport(String filePath, List<RescueIncident> incidents) {
         try (PrintWriter writer = new PrintWriter(new FileWriter(filePath))) {
-            writer.println("==================================================");
-            writer.println("       URBAN WILDLIFE RESCUE REPORT              ");
-            writer.println("==================================================");
-            if (incidents == null || incidents.isEmpty()) {
-                writer.println("No registered incidents.");
-                return;
+            writer.println("==========================================================================");
+            writer.println("               URBAN WILDLIFE RESCUE SYSTEM REPORT                       ");
+            writer.println("==========================================================================");
+            Comparator<RescueIncident> priorityOrder = Comparator.comparingInt(RescueIncident::getPriorityScore).reversed();
+            List<RescueIncident> pending = incidents.stream()
+                    .filter(i -> i.getStatus() == IncidentStatus.REPORTED || i.getStatus() == IncidentStatus.PENDING)
+                    .sorted(priorityOrder)
+                    .collect(Collectors.toList());
+            List<RescueIncident> active = incidents.stream()
+                    .filter(i -> i.getStatus() == IncidentStatus.ASSIGNED || i.getStatus() == IncidentStatus.IN_PROGRESS)
+                    .sorted(priorityOrder)
+                    .collect(Collectors.toList());
+            List<RescueIncident> completed = incidents.stream()
+                    .filter(i -> i.getStatus() == IncidentStatus.RESOLVED || i.getStatus() == IncidentStatus.CANCELLED)
+                    .sorted(priorityOrder)
+                    .collect(Collectors.toList());
+            writer.printf("%n[SECTION 1: PENDING / UNASSIGNED INCIDENTS (%d total)]%n", pending.size());
+            writer.println("--------------------------------------------------------------------------");
+            if (pending.isEmpty()) writer.println("No pending incidents.");
+            for (RescueIncident inc : pending) {
+                writer.printf("ID: %-10s | Score: %-3d | Priority: %-8s | Loc: %-18s | Emergency: %b%n",
+                        inc.getIncidentId(), inc.getPriorityScore(), inc.getPriorityLevel(), inc.getLocation(), inc.isEmergency());
             }
-
-            for (RescueIncident inc : incidents) {
-                String teamStr = inc.getAssignedTeam() != null ? inc.getAssignedTeam().getTeamName() : "PENDING";
-                writer.printf("ID: %-10s | Location: %-20s | Animals: %-2d | Status: %-8s | Team: %s%n",
-                        inc.getIncidentId(), inc.getLocation(), inc.getAnimalCount(), inc.getStatus(), teamStr);
+            writer.printf("%n[SECTION 2: IN-PROGRESS / ASSIGNED INCIDENTS (%d total)]%n", active.size());
+            writer.println("--------------------------------------------------------------------------");
+            if (active.isEmpty()) writer.println("No active incidents.");
+            for (RescueIncident inc : active) {
+                String teamName = inc.getAssignedTeam() != null ? inc.getAssignedTeam().getTeamName() : "N/A";
+                writer.printf("ID: %-10s | Status: %-11s | Team: %-20s | Loc: %s%n",
+                        inc.getIncidentId(), inc.getStatus(), teamName, inc.getLocation());
+            }
+            writer.printf("%n[SECTION 3: COMPLETED / RESOLVED INCIDENTS (%d total)]%n", completed.size());
+            writer.println("--------------------------------------------------------------------------");
+            if (completed.isEmpty()) writer.println("No completed incidents.");
+            for (RescueIncident inc : completed) {
+                String teamName = inc.getAssignedTeam() != null ? inc.getAssignedTeam().getTeamName() : "N/A";
+                writer.printf("ID: %-10s | Status: %-10s | Resolved By: %-18s | Loc: %s%n",
+                        inc.getIncidentId(), inc.getStatus(), teamName, inc.getLocation());
             }
         } catch (IOException e) {
-            System.err.println("Failed to generate rescue report: " + e.getMessage());
+            LOGGER.log(Level.SEVERE, "Failed to generate report: " + e.getMessage(), e);
         }
+    }
+
+    private static String escapeCsv(String value) {
+        if (value == null) return "";
+        return value.replace("\"", "\"\"");
+    }
+
+    private static List<String> parseCsvLine(String line) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder sb = new StringBuilder();
+        boolean inQuotes = false;
+        for (int i = 0; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '"') {
+                if (inQuotes && i + 1 < line.length() && line.charAt(i + 1) == '"') {
+                    sb.append('"');
+                    i++;
+                } else {
+                    inQuotes = !inQuotes;
+                }
+            } else if (c == ',' && !inQuotes) {
+                tokens.add(sb.toString());
+                sb.setLength(0);
+            } else {
+                sb.append(c);
+            }
+        }
+        tokens.add(sb.toString());
+        return tokens;
     }
 }
