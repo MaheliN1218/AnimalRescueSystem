@@ -1,7 +1,10 @@
 package AnimalSystem.enums;
 
 public enum AnimalCondition {
-    INJURED(5), TRAPPED(4), DISPLACED(2), ABANDONED(3);
+    INJURED(30),
+    TRAPPED(25),
+    ABANDONED(15),
+    DISPLACED(10);
 
     private final int severityWeight;
 
