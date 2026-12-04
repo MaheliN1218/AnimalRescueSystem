@@ -1,433 +1,449 @@
 package AnimalSystem;
 
-import AnimalSystem.enums.AnimalCondition;
-import AnimalSystem.enums.AnimalType;
-import AnimalSystem.enums.IncidentStatus;
-import AnimalSystem.enums.TeamStatus;
+import AnimalSystem.enums.*;
 import AnimalSystem.exception.InvalidIncidentException;
+import AnimalSystem.exception.TeamAssignException;
 import AnimalSystem.manager.FileManager;
 import AnimalSystem.manager.IncidentManager;
 import AnimalSystem.model.*;
 
-import java.util.List;
-import java.util.Scanner;
+import java.util.*;
 
 public class Main {
-    private static int incidentCounter = 100;
-
     public static void main(String[] args) {
         IncidentManager manager = new IncidentManager();
+        RescueCoordinator coordinator = new RescueCoordinator("COORD-01", "Chief Coordinator", "0771112233", "coord@rescue.lk");
+        coordinator.setIncidentManager(manager);
+
         Scanner scanner = new Scanner(System.in);
-
-        // Pre-populate default rescue teams
-        RescueTeam team1 = new RescueTeam("T1", "Bird & High Reach Rescue Squad", 2, TeamStatus.AVAILABLE);
-        team1.addSupportedAnimalType(AnimalType.BIRD);
-        team1.addSkill("Bird Handling");
-        team1.addSkill("Tree/Rope Climbing");
-        team1.addEquipment(new Equipment("EQ-1", "Tree Climbing Harness", "Climbing"));
-
-        RescueTeam team2 = new RescueTeam("T2", "Reptile & Water Rescue Unit", 2, TeamStatus.AVAILABLE);
-        team2.addSupportedAnimalType(AnimalType.REPTILE);
-        team2.addSupportedAnimalType(AnimalType.AMPHIBIAN);
-        team2.addSkill("Reptile Handling");
-        team2.addSkill("Water Rescue");
-        team2.addEquipment(new Equipment("EQ-2", "Reptile Snake Tong", "Containment"));
-
-        RescueTeam team3 = new RescueTeam("T3", "General Mammal Response Team", 3, TeamStatus.AVAILABLE);
-        team3.addSupportedAnimalType(AnimalType.MAMMAL);
-        team3.addSkill("Large Animal Handling");
-        team3.addSkill("Emergency First Aid");
-        team3.addEquipment(new Equipment("EQ-3", "Heavy Duty Animal Carrier", "Transport"));
-
-        manager.registerTeam(team1);
-        manager.registerTeam(team2);
-        manager.registerTeam(team3);
-
-        System.out.println("**************************************************");
-        System.out.println("   URBAN WILDLIFE RESCUE COORDINATION SYSTEM      ");
-        System.out.println("**************************************************");
-
-        // Auto-load saved records from CSV at startup
-        int loadedCount = FileManager.loadIncidentsFromCSV("incidents.csv", manager);
-        System.out.printf("[Startup] %d existing incident record(s) restored into active memory.%n", loadedCount);
+        FileManager.loadTeamsFromCSV("teams.csv", manager);
+        FileManager.loadIncidentsFromCSV("incidents.csv", manager);
 
         boolean running = true;
         while (running) {
-            System.out.println("\n--- IDENTIFY USER ROLE ---");
-            System.out.println("1. Public Reporter");
-            System.out.println("2. Rescue Staff / Admin");
-            System.out.println("3. Exit System");
-            System.out.print("Select your role (1-3): ");
+            System.out.println("\n=========================================");
+            System.out.println("  URBAN WILDLIFE RESCUE MAIN MENU        ");
+            System.out.println("=========================================");
+            System.out.println("1. Incident Reporter");
+            System.out.println("2. Team Coordinator");
+            System.out.println("3. Rescue Team");
+            System.out.println("4. Exit System");
+            System.out.print("Select your role (1-4): ");
 
             String roleChoice = scanner.nextLine().trim();
-
             switch (roleChoice) {
                 case "1" -> runReporterMenu(scanner, manager);
-                case "2" -> runStaffMenu(scanner, manager);
-                case "3" -> {
+                case "2" -> runCoordinatorMenu(scanner, manager, coordinator);
+                case "3" -> runTeamMenu(scanner, manager);
+                case "4" -> {
+                    FileManager.saveAllTeamsToCSV("teams.csv", manager.getAllTeams());
+                    FileManager.saveAllIncidentsToCSV("incidents.csv", manager.getAllIncidents());
                     running = false;
-                    System.out.println("Exiting system. Rescue coordination concluded.");
+                    System.out.println("Exiting system. All data saved to CSV files.");
                 }
-                default -> System.out.println("Invalid selection. Please enter 1, 2, or 3.");
+                default -> System.out.println("Invalid selection. Please enter 1, 2, 3, or 4.");
             }
         }
-
         scanner.close();
     }
-
-    // =========================================================================
-    // ROLE-SPECIFIC MENUS
-    // =========================================================================
 
     private static void runReporterMenu(Scanner scanner, IncidentManager manager) {
         boolean back = false;
         while (!back) {
-            System.out.println("\n--- PUBLIC REPORTER MENU ---");
-            System.out.println("1. Report New Incident");
-            System.out.println("2. Return to Role Selection");
+            System.out.println("\n--- REPORTER MENU ---");
+            System.out.println("1. Report Incident");
+            System.out.println("2. Return to Main Menu");
             System.out.print("Select an option (1-2): ");
-
             String choice = scanner.nextLine().trim();
             switch (choice) {
                 case "1" -> handleReportIncident(scanner, manager);
                 case "2" -> back = true;
-                default -> System.out.println("Invalid option. Please enter 1 or 2.");
+                default -> System.out.println("Invalid choice.");
             }
         }
     }
 
-    private static void runStaffMenu(Scanner scanner, IncidentManager manager) {
+    private static void handleReportIncident(Scanner scanner, IncidentManager manager) {
+        try {
+            String incId = manager.nextIncidentId();
+            System.out.println("\n--- REPORTER CLASSIFICATION ---");
+            System.out.println("Are you a staff member?");
+            System.out.println("1. Yes (Staff Member)");
+            System.out.println("2. No (Public Citizen)");
+            System.out.print("Choice (1-2): ");
+            boolean isStaff = scanner.nextLine().trim().equals("1");
+
+            System.out.print("Reporter Name: ");
+            String rName = scanner.nextLine().trim();
+            System.out.print("Reporter Phone (10 digits): ");
+            String rPhone = scanner.nextLine().trim();
+            Reporter reporter = new Reporter("REP-" + incId, rName, rPhone, isStaff);
+
+            System.out.print("Enter species (e.g. Eagle, Python, Stray Dog): ");
+            String species = scanner.nextLine().trim();
+
+            System.out.println("Select Animal Category:");
+            System.out.println("1. BIRD  2. REPTILE  3. MAMMAL  4. AMPHIBIAN  5. OTHER");
+            System.out.print("Choice (1-5): ");
+            AnimalType type = switch (scanner.nextLine().trim()) {
+                case "1" -> AnimalType.BIRD;
+                case "2" -> AnimalType.REPTILE;
+                case "3" -> AnimalType.MAMMAL;
+                case "4" -> AnimalType.AMPHIBIAN;
+                default -> AnimalType.OTHER;
+            };
+
+            System.out.println("Select Animal Condition:");
+            System.out.println("1. INJURED  2. TRAPPED  3. ABANDONED  4. DISPLACED");
+            System.out.print("Choice (1-4): ");
+            AnimalCondition condition = switch (scanner.nextLine().trim()) {
+                case "1" -> AnimalCondition.INJURED;
+                case "2" -> AnimalCondition.TRAPPED;
+                case "3" -> AnimalCondition.ABANDONED;
+                default -> AnimalCondition.DISPLACED;
+            };
+
+            System.out.print("Enter location: ");
+            String location = scanner.nextLine().trim();
+            System.out.print("Enter animal count: ");
+            int count = Integer.parseInt(scanner.nextLine().trim());
+            System.out.print("Is emergency? (y/n): ");
+            boolean isEmergency = scanner.nextLine().trim().equalsIgnoreCase("y");
+
+            RescueIncident incident = new RescueIncident(incId, count, location, isEmergency, reporter);
+            incident.setCondition(condition);
+            incident.addInvolvedAnimal(new Animal("A-" + incId, species, type));
+
+            System.out.print("Required special equipment (e.g. Net, Cage, Stretcher, or leave blank): ");
+            String eqInput = scanner.nextLine().trim();
+            if (!eqInput.isEmpty()) {
+                incident.addToolsNeeded(new Equipment("EQ-REQ-" + incId, eqInput, "Required"));
+            }
+
+            manager.registerIncident(incident);
+            FileManager.saveAllIncidentsToCSV("incidents.csv", manager.getAllIncidents());
+            System.out.printf("%n[Success] Incident %s reported! Type: %s | Status: %s | Priority: %s (%d pts)%n",
+                    incId, reporter.isStaff() ? "STAFF" : "PUBLIC",
+                    incident.getStatus(), incident.getPriorityLevel(), incident.getPriorityScore());
+        } catch (Exception e) {
+            System.err.println("[Intake Error] " + e.getMessage());
+        }
+    }
+
+    private static void runCoordinatorMenu(Scanner scanner, IncidentManager manager, RescueCoordinator coordinator) {
         boolean back = false;
         while (!back) {
-            System.out.println("\n--- RESCUE STAFF & ADMIN MENU ---");
-            System.out.println("1. View All Incidents & Priority Ratings");
-            System.out.println("2. Assign Teams to Pending Incidents");
-            System.out.println("3. Update Incident Status");
-            System.out.println("4. Add Equipment to Team");
-            System.out.println("5. Add Member to Team");
-            System.out.println("6. Export Incident Report to File");
-            System.out.println("7. Return to Role Selection");
-            System.out.print("Select an option (1-7): ");
-
+            System.out.println("\n--- COORDINATOR MENU ---");
+            System.out.println("1. View Incidents (Sorted by Priority)");
+            System.out.println("2. Register Rescue Team");
+            System.out.println("3. Assign Rescue Team");
+            System.out.println("4. Update Incident Status");
+            System.out.println("5. Generate Rescue Report");
+            System.out.println("0. Return to Main Menu");
+            System.out.print("Select an option (0-5): ");
             String choice = scanner.nextLine().trim();
             switch (choice) {
                 case "1" -> displayAllIncidents(manager);
-                case "2" -> handleAutoMatch(manager);
-                case "3" -> handleUpdateIncidentStatus(scanner, manager);
-                case "4" -> handleAddEquipment(scanner, manager);
-                case "5" -> handleAddTeamMember(scanner, manager);
-                case "6" -> handleExportReport(manager);
-                case "7" -> back = true;
-                default -> System.out.println("Invalid option. Please enter a number from 1 to 7.");
+                case "2" -> handleRegisterNewTeam(scanner, manager);
+                case "3" -> handleAssignTeam(scanner, manager, coordinator);
+                case "4" -> handleUpdateIncidentStatusForCoordinator(scanner, manager, coordinator);
+                case "5" -> handleExportReport(manager);
+                case "0" -> back = true;
+                default -> System.out.println("Invalid choice. Please enter 0-5.");
             }
         }
     }
 
-    // =========================================================================
-    // INTAKE & ACTION HANDLERS
-    // =========================================================================
-
-    private static void handleReportIncident(Scanner scanner, IncidentManager manager) {
-        System.out.println("\n--- Incident Intake Form ---");
-
-        // 1. Validate Animal Species
-        String species = "";
-        while (species.isEmpty()) {
-            System.out.print("Enter animal species (e.g. Python, Barn Owl, Stray Dog): ");
-            species = scanner.nextLine().trim();
-            if (species.isEmpty()) {
-                System.out.println("Species name cannot be empty. Please enter a valid species.");
+    private static void runTeamMenu(Scanner scanner, IncidentManager manager) {
+        boolean back = false;
+        while (!back) {
+            System.out.println("\n--- RESCUE TEAM MENU ---");
+            System.out.println("1. View Team Assigned Incidents & Equipment");
+            System.out.println("2. Update Incident Status");
+            System.out.println("3. Return to Main Menu");
+            System.out.print("Select an option (1-3): ");
+            String choice = scanner.nextLine().trim();
+            switch (choice) {
+                case "1" -> handleViewTeamIncidents(scanner, manager);
+                case "2" -> handleUpdateIncidentStatus(scanner, manager);
+                case "3" -> back = true;
+                default -> System.out.println("Invalid choice.");
             }
         }
+    }
 
-        // 2. Validate Animal Type
-        AnimalType type = null;
-        while (type == null) {
-            System.out.println("Select Animal Type:");
-            System.out.println("  1. BIRD\n  2. REPTILE\n  3. MAMMAL\n  4. AMPHIBIAN");
-            System.out.print("Choice: ");
-            String typeChoice = scanner.nextLine().trim();
-            switch (typeChoice) {
-                case "1" -> type = AnimalType.BIRD;
-                case "2" -> type = AnimalType.REPTILE;
-                case "3" -> type = AnimalType.MAMMAL;
-                case "4" -> type = AnimalType.AMPHIBIAN;
-                default -> System.out.println("Invalid selection. Please choose 1, 2, 3, or 4.\n");
-            }
+    private static RescueTeam promptForTeam(Scanner scanner, IncidentManager manager) {
+        while (true) {
+            System.out.print("Enter Team ID (e.g. T-01, or 'b' to go back): ");
+            String teamId = scanner.nextLine().trim();
+            if (teamId.equalsIgnoreCase("b")) return null;
+            RescueTeam team = manager.getTeam(teamId);
+            if (team != null) return team;
+            System.out.println("Team not found for ID '" + teamId + "'. Try again.");
         }
+    }
 
-        // 3. Validate Animal Condition
-        AnimalCondition condition = null;
-        while (condition == null) {
-            System.out.println("Select Animal Condition:");
-            System.out.println("  1. INJURED\n  2. TRAPPED\n  3. ABANDONED\n  4. DISPLACED");
-            System.out.print("Choice: ");
-            String condChoice = scanner.nextLine().trim();
-            switch (condChoice) {
-                case "1" -> condition = AnimalCondition.INJURED;
-                case "2" -> condition = AnimalCondition.TRAPPED;
-                case "3" -> condition = AnimalCondition.ABANDONED;
-                case "4" -> condition = AnimalCondition.DISPLACED;
-                default -> System.out.println("Invalid selection. Please choose 1, 2, 3, or 4.\n");
-            }
+    private static RescueIncident promptForIncident(Scanner scanner, IncidentManager manager) {
+        while (true) {
+            System.out.print("Enter Incident ID (e.g. INC-1, or 'b' to go back): ");
+            String incId = scanner.nextLine().trim();
+            if (incId.equalsIgnoreCase("b")) return null;
+            RescueIncident inc = manager.getIncident(incId);
+            if (inc != null) return inc;
+            System.out.println("Incident not found for ID '" + incId + "'. Try again.");
         }
+    }
 
-        // 4. Validate Location
-        String location = "";
-        while (location.isEmpty()) {
-            System.out.print("Approximate Location (e.g. River Canal, Highway Road, Tree Roof): ");
-            location = scanner.nextLine().trim();
-            if (location.isEmpty()) {
-                System.out.println("Location cannot be empty. Please enter a valid location.");
-            }
-        }
+    private static void handleRegisterNewTeam(Scanner scanner, IncidentManager manager) {
+        try {
+            System.out.print("Team ID (e.g. T-01): ");
+            String id = scanner.nextLine().trim();
+            System.out.print("Team Name: ");
+            String name = scanner.nextLine().trim();
+            System.out.print("Max Workload Capacity: ");
+            int max = Integer.parseInt(scanner.nextLine().trim());
 
-        // 5. Validate Number of Animals
-        int animalCount = 0;
-        while (animalCount < 1) {
-            System.out.print("Number of animals involved (at least 1): ");
-            String input = scanner.nextLine().trim();
-            try {
-                animalCount = Integer.parseInt(input);
-                if (animalCount < 1) {
-                    System.out.println("Animal count must be at least 1.");
+            RescueTeam team = new RescueTeam(id, name, max, TeamStatus.AVAILABLE);
+
+            boolean addingTypes = true;
+            while (addingTypes) {
+                System.out.println("Select Supported Animal Category:");
+                System.out.println("1. BIRD  2. REPTILE  3. MAMMAL  4. AMPHIBIAN  5. OTHER  6. Done");
+                System.out.print("Choice (1-6): ");
+                switch (scanner.nextLine().trim()) {
+                    case "1" -> team.addSupportedAnimalType(AnimalType.BIRD);
+                    case "2" -> team.addSupportedAnimalType(AnimalType.REPTILE);
+                    case "3" -> team.addSupportedAnimalType(AnimalType.MAMMAL);
+                    case "4" -> team.addSupportedAnimalType(AnimalType.AMPHIBIAN);
+                    case "5" -> team.addSupportedAnimalType(AnimalType.OTHER);
+                    case "6" -> addingTypes = false;
+                    default -> System.out.println("Invalid choice.");
                 }
-            } catch (NumberFormatException e) {
-                System.out.println("Invalid number format! Please enter a valid whole number.");
             }
+
+            System.out.print("Enter Rescue Skill (e.g. Climbing, First Aid, Tree Rescue, or leave blank): ");
+            String skInput = scanner.nextLine().trim();
+            if (!skInput.isEmpty()) {
+                team.addSkill(skInput);
+            }
+
+            System.out.print("Member Name: ");
+            String mName = scanner.nextLine().trim();
+            System.out.print("Member Phone (10 digits): ");
+            String mPhone = scanner.nextLine().trim();
+            System.out.print("Member Expertise: ");
+            String mExp = scanner.nextLine().trim();
+            team.addMember(new TeamMember("M-" + id, mName, mPhone, "member@rescue.lk", mExp));
+
+            boolean addingEq = true;
+            while (addingEq) {
+                System.out.print("Attach equipment to this team? (y/n): ");
+                if (scanner.nextLine().trim().equalsIgnoreCase("y")) {
+                    System.out.print("Equipment Name: ");
+                    String eqName = scanner.nextLine().trim();
+                    System.out.print("Equipment Category: ");
+                    String eqCat = scanner.nextLine().trim();
+                    if (!eqName.isEmpty() && !eqCat.isEmpty()) {
+                        String eqId = "EQ-" + id + "-" + (team.getEquipmentList().size() + 1);
+                        team.addEquipment(new Equipment(eqId, eqName, eqCat));
+                        System.out.printf("[Success] Added '%s' to Team %s.%n", eqName, id);
+                    }
+                } else {
+                    addingEq = false;
+                }
+            }
+
+            manager.registerTeam(team);
+            FileManager.saveAllTeamsToCSV("teams.csv", manager.getAllTeams());
+            System.out.printf("[Success] Team [%s] '%s' saved to teams.csv.%n", id, name);
+        } catch (Exception e) {
+            System.err.println("[Registration Failed] " + e.getMessage());
+        }
+    }
+
+    private static void handleViewTeamIncidents(Scanner scanner, IncidentManager manager) {
+        RescueTeam team = promptForTeam(scanner, manager);
+        if (team == null) return;
+
+        System.out.printf("%n=== TEAM [%s] %s ===%n", team.getTeamId(), team.getTeamName());
+        System.out.println("Skills: " + (team.getRescueSkills().isEmpty() ? "None" : String.join(", ", team.getRescueSkills())));
+
+        if (team.getEquipmentList().isEmpty()) {
+            System.out.println("Equipment: None");
+        } else {
+            List<String> eqNames = new ArrayList<>();
+            for (Equipment eq : team.getEquipmentList()) {
+                eqNames.add(eq.getName() + " (" + eq.getCategory() + ")");
+            }
+            System.out.println("Equipment: " + String.join(", ", eqNames));
         }
 
-        // 6. Emergency Status
-        System.out.print("Is there immediate danger / emergency? (y/n): ");
-        boolean isEmergency = scanner.nextLine().trim().equalsIgnoreCase("y");
-
-        // 7. Validate Reporter Name
-        String repName = "";
-        while (repName.isEmpty()) {
-            System.out.print("Reporter Name: ");
-            repName = scanner.nextLine().trim();
-            if (repName.isEmpty()) {
-                System.out.println("Reporter name cannot be empty. Please enter a valid name.");
-            }
+        List<String> ongoing = team.getOngoingIncidents();
+        System.out.printf("Assigned Incidents (%d / %d):%n", ongoing.size(), team.getMaxWorkload());
+        if (ongoing.isEmpty()) {
+            System.out.println("No ongoing incidents assigned.");
+            return;
         }
 
-        // 8. Validate Reporter Phone Number (10 Digits)
-        Reporter reporter = null;
-        while (reporter == null) {
-            System.out.print("Reporter Phone (10 digits): ");
-            String repPhone = scanner.nextLine().trim();
-            try {
-                reporter = new Reporter("REP-" + (incidentCounter + 1), repName, repPhone, "reporter@rescue.lk", false);
-            } catch (InvalidIncidentException e) {
-                System.out.println("Invalid phone number format! Must contain exactly 10 digits. Please try again.");
+        for (String incId : ongoing) {
+            RescueIncident inc = manager.getIncident(incId);
+            if (inc != null) {
+                System.out.printf("[%s] Loc: %s | Priority: %s (%d) | Status: %s | Count: %d%n",
+                        inc.getIncidentId(), inc.getLocation(), inc.getPriorityLevel(),
+                        inc.getPriorityScore(), inc.getStatus(), inc.getAnimalCount());
             }
         }
+    }
 
-        String incidentId = "INC-" + (++incidentCounter);
+    private static void handleAssignTeam(Scanner scanner, IncidentManager manager, RescueCoordinator coordinator) {
+        List<RescueIncident> pending = manager.getAllPendingIncidents();
+        if (pending.isEmpty()) {
+            System.out.println("No pending incidents.");
+            return;
+        }
+
+        System.out.println("\n--- PENDING INCIDENTS (SORTED BY PRIORITY) ---");
+        for (int i = 0; i < pending.size(); i++) {
+            RescueIncident inc = pending.get(i);
+            String animalTypeStr = inc.getInvolvedAnimals().isEmpty() ? "UNKNOWN" : inc.getInvolvedAnimals().get(0).getType().name();
+            System.out.printf("%d. [%s] Loc: %s | Animal Type: %s | Condition: %s | Priority: %s (%d pts)%n",
+                    i + 1, inc.getIncidentId(), inc.getLocation(), animalTypeStr,
+                    inc.getCondition(), inc.getPriorityLevel(), inc.getPriorityScore());
+        }
 
         try {
-            RescueIncident incident = new RescueIncident(incidentId, animalCount, location, isEmergency, reporter);
-            incident.setCondition(condition);
-            incident.addInvolvedAnimal(new Animal("A-" + incidentId, species, type));
+            System.out.print("Select incident number to assign: ");
+            int idx = Integer.parseInt(scanner.nextLine().trim()) - 1;
+            RescueIncident inc = pending.get(idx);
 
-            manager.registerIncident(incident);
-            FileManager.saveIncidentToCSV("incidents.csv", incident);
+            List<RescueTeam> suitable = manager.findSuitableTeamsConcurrently(inc);
+            if (suitable.isEmpty()) {
+                System.out.println("No suitable available teams matching animal type, equipment, and workload capacity.");
+                return;
+            }
 
-            System.out.printf("%n[Success] Incident %s recorded and persisted! %nStatus: %s | Priority Score: %d | Priority Level: %s%n",
-                    incidentId, incident.getStatus(), incident.getPriorityScore(), incident.getPriorityLevel());
+            System.out.println("\n--- SUITABLE CANDIDATE TEAMS ---");
+            for (int i = 0; i < suitable.size(); i++) {
+                RescueTeam t = suitable.get(i);
+                System.out.printf(" %d. [%s] %s | Ongoing Workload: %d / %d%n",
+                        i + 1, t.getTeamId(), t.getTeamName(), t.getOngoingIncidents().size(), t.getMaxWorkload());
+            }
+
+            System.out.print("Select candidate team number to complete assignment: ");
+            int tIdx = Integer.parseInt(scanner.nextLine().trim()) - 1;
+
+            boolean success = coordinator.assignTeam(inc.getIncidentId(), suitable.get(tIdx).getTeamId());
+            if (success) {
+                FileManager.saveAllIncidentsToCSV("incidents.csv", manager.getAllIncidents());
+                FileManager.saveAllTeamsToCSV("teams.csv", manager.getAllTeams());
+                System.out.printf("[Success] Coordinator assigned Team [%s] to Incident [%s].%n",
+                        suitable.get(tIdx).getTeamId(), inc.getIncidentId());
+            } else {
+                System.err.println("[Assignment Failed]");
+            }
+        } catch (Exception e) {
+            System.err.println("[Invalid Selection]");
+        }
+    }
+
+    private static void handleUpdateIncidentStatusForCoordinator(Scanner scanner, IncidentManager manager, RescueCoordinator coordinator) {
+        RescueIncident inc = promptForIncident(scanner, manager);
+        if (inc == null) return;
+        String id = inc.getIncidentId();
+
+        System.out.printf("Current Status of %s: %s%n", id, inc.getStatus());
+        System.out.println("1. IN_PROGRESS");
+        System.out.println("2. RESOLVED");
+        System.out.println("3. CANCELLED");
+        System.out.print("Choice (1-3): ");
+
+        IncidentStatus status = switch (scanner.nextLine().trim()) {
+            case "1" -> IncidentStatus.IN_PROGRESS;
+            case "2" -> IncidentStatus.RESOLVED;
+            case "3" -> IncidentStatus.CANCELLED;
+            default -> null;
+        };
+
+        if (status != null && coordinator.updateIncidentStatus(id, status)) {
+            FileManager.saveAllIncidentsToCSV("incidents.csv", manager.getAllIncidents());
+            FileManager.saveAllTeamsToCSV("teams.csv", manager.getAllTeams());
+            System.out.printf("[Success] Incident %s updated to %s.%n", id, status);
+        } else {
+            System.out.println("Invalid status selection or update blocked.");
+        }
+    }
+
+    private static void handleUpdateIncidentStatus(Scanner scanner, IncidentManager manager) {
+        RescueTeam team = promptForTeam(scanner, manager);
+        if (team == null) return;
+
+        List<String> assignedIds = team.getOngoingIncidents();
+        if (assignedIds == null || assignedIds.isEmpty()) {
+            System.out.printf("Team [%s] %s has no incidents assigned.%n", team.getTeamId(), team.getTeamName());
+            return;
+        }
+
+        System.out.printf("%nAssigned Incidents for Team [%s]:%n", team.getTeamId());
+        for (String incId : assignedIds) {
+            RescueIncident assignedInc = manager.getIncident(incId);
+            if (assignedInc != null) {
+                System.out.printf(" - [%s] Loc: %s | Status: %s | Priority: %s%n",
+                        assignedInc.getIncidentId(), assignedInc.getLocation(),
+                        assignedInc.getStatus(), assignedInc.getPriorityLevel());
+            }
+        }
+
+        RescueIncident inc = promptForIncident(scanner, manager);
+        if (inc == null) return;
+        String id = inc.getIncidentId();
+
+        if (inc.getAssignedTeam() == null || !inc.getAssignedTeam().getTeamId().equals(team.getTeamId())) {
+            System.out.printf("[Access Denied] Incident [%s] is not assigned to Team [%s].%n", id, team.getTeamId());
+            return;
+        }
+
+        System.out.printf("Current Status of %s: %s%n", id, inc.getStatus());
+        System.out.println("1. IN_PROGRESS");
+        System.out.println("2. RESOLVED");
+        System.out.println("3. CANCELLED");
+        System.out.print("Choice (1-3): ");
+
+        IncidentStatus status = switch (scanner.nextLine().trim()) {
+            case "1" -> IncidentStatus.IN_PROGRESS;
+            case "2" -> IncidentStatus.RESOLVED;
+            case "3" -> IncidentStatus.CANCELLED;
+            default -> null;
+        };
+
+        try {
+            if (status != null && manager.updateIncidentStatus(id, status)) {
+                FileManager.saveAllIncidentsToCSV("incidents.csv", manager.getAllIncidents());
+                FileManager.saveAllTeamsToCSV("teams.csv", manager.getAllTeams());
+                System.out.printf("[Success] Incident %s updated to %s.%n", id, status);
+            } else {
+                System.out.println("Invalid status selection.");
+            }
         } catch (InvalidIncidentException e) {
-            System.err.println("\n[Validation Error] Failed to register incident: " + e.getMessage());
+            System.err.println("[Status Update Blocked] " + e.getMessage());
         }
     }
 
     private static void displayAllIncidents(IncidentManager manager) {
-        List<RescueIncident> incidents = manager.getAllIncidents();
-        System.out.println("\n----------------------------- ACTIVE INCIDENT REGISTRY -----------------------------");
-        if (incidents.isEmpty()) {
-            System.out.println("No incidents currently registered.");
+        List<RescueIncident> all = manager.getAllIncidents();
+        if (all.isEmpty()) {
+            System.out.println("No incidents recorded.");
             return;
         }
-
-        for (RescueIncident inc : incidents) {
-            String teamInfo = inc.getAssignedTeam() != null ? inc.getAssignedTeam().getTeamName() : "PENDING ASSIGNMENT";
-            System.out.printf("[%s] Loc: %-22s | Animals: %-2d | Score: %-3d | Priority: %-8s | Status: %-11s | Team: %s%n",
-                    inc.getIncidentId(),
-                    inc.getLocation(),
-                    inc.getAnimalCount(),
-                    inc.getPriorityScore(),
-                    inc.getPriorityLevel(),
-                    inc.getStatus(),
-                    teamInfo);
+        for (RescueIncident inc : all) {
+            String teamStr = inc.getAssignedTeam() != null ? inc.getAssignedTeam().getTeamName() : "UNASSIGNED";
+            String repType = inc.getReporter() != null && inc.getReporter().isStaff() ? "STAFF" : "PUBLIC";
+            System.out.printf("[%s] Score: %-3d | Loc: %-15s | Reporter: %-6s | Priority: %-8s | Status: %-11s | Team: %s%n",
+                    inc.getIncidentId(), inc.getPriorityScore(), inc.getLocation(), repType, inc.getPriorityLevel(), inc.getStatus(), teamStr);
         }
-    }
-
-    private static void handleAutoMatch(IncidentManager manager) {
-        System.out.println("\nRunning skill, animal category, and equipment matching on pending incidents...");
-        manager.autoMatchPendingIncidents();
-        System.out.println("Teams assigned. View details in Option 1.");
-    }
-
-    private static void handleUpdateIncidentStatus(Scanner scanner, IncidentManager manager) {
-        System.out.println("\n--- UPDATE INCIDENT STATUS ---");
-        List<RescueIncident> incidents = manager.getAllIncidents();
-
-        if (incidents.isEmpty()) {
-            System.out.println("No incidents registered to update.");
-            return;
-        }
-
-        RescueIncident incident = null;
-        String incidentId = "";
-        while (incident == null) {
-            System.out.print("Enter Incident ID to update (e.g. INC-101): ");
-            incidentId = scanner.nextLine().trim();
-            if (incidentId.isEmpty()) {
-                System.out.println("Incident ID cannot be empty. Please try again.");
-                continue;
-            }
-            incident = manager.getIncident(incidentId);
-            if (incident == null) {
-                System.out.printf("Incident ID '%s' not found. Please try again.%n", incidentId);
-            }
-        }
-
-        System.out.printf("Current Status of %s: %s%n", incidentId, incident.getStatus());
-
-        IncidentStatus newStatus = null;
-        while (newStatus == null) {
-            System.out.println("Select New Status:");
-            System.out.println("  1. REPORTED");
-            System.out.println("  2. PENDING");
-            System.out.println("  3. ASSIGNED");
-            System.out.println("  4. IN_PROGRESS");
-            System.out.println("  5. RESOLVED");
-            System.out.println("  6. CANCELLED");
-            System.out.print("Choice (1-6): ");
-
-            String choice = scanner.nextLine().trim();
-            switch (choice) {
-                case "1" -> newStatus = IncidentStatus.REPORTED;
-                case "2" -> newStatus = IncidentStatus.PENDING;
-                case "3" -> newStatus = IncidentStatus.ASSIGNED;
-                case "4" -> newStatus = IncidentStatus.IN_PROGRESS;
-                case "5" -> newStatus = IncidentStatus.RESOLVED;
-                case "6" -> newStatus = IncidentStatus.CANCELLED;
-                default -> System.out.println("Invalid choice! Please select a number from 1 to 6.\n");
-            }
-        }
-
-        boolean success = manager.updateIncidentStatus(incidentId, newStatus);
-        if (success) {
-            System.out.printf("%n[Success] Incident %s status updated to %s.%n", incidentId, newStatus);
-        } else {
-            System.out.println("Failed to update incident status.");
-        }
-    }
-
-    private static void handleAddEquipment(Scanner scanner, IncidentManager manager) {
-        System.out.println("\n--- ADD EQUIPMENT TO TEAM ---");
-        RescueTeam team = selectTeam(scanner, manager);
-        if (team == null) return;
-
-        String eqName = "";
-        while (eqName.isEmpty()) {
-            System.out.print("Enter Equipment Name (e.g., Thermal Camera, Snake Tong): ");
-            eqName = scanner.nextLine().trim();
-            if (eqName.isEmpty()) {
-                System.out.println("Equipment name cannot be empty. Please try again.");
-            }
-        }
-
-        String eqType = "";
-        while (eqType.isEmpty()) {
-            System.out.print("Enter Equipment Category (e.g., Containment, Climbing, Medical): ");
-            eqType = scanner.nextLine().trim();
-            if (eqType.isEmpty()) {
-                System.out.println("Equipment category cannot be empty. Please try again.");
-            }
-        }
-
-        String eqId = "EQ-" + (System.currentTimeMillis() % 10000);
-        Equipment equipment = new Equipment(eqId, eqName, eqType);
-        team.addEquipment(equipment);
-
-        System.out.printf("%n[Success] Added '%s' (%s) to %s!%n", eqName, eqType, team.getTeamName());
-    }
-
-    private static void handleAddTeamMember(Scanner scanner, IncidentManager manager) {
-        System.out.println("\n--- ADD TEAM MEMBER ---");
-        RescueTeam team = selectTeam(scanner, manager);
-        if (team == null) return;
-
-        String memberName = "";
-        while (memberName.isEmpty()) {
-            System.out.print("Enter Member Name: ");
-            memberName = scanner.nextLine().trim();
-            if (memberName.isEmpty()) {
-                System.out.println("Member name cannot be empty. Please try again.");
-            }
-        }
-
-        String expertise = "";
-        while (expertise.isEmpty()) {
-            System.out.print("Enter Expertise (e.g., Tree Climbing, Reptile Handling, Vet Tech): ");
-            expertise = scanner.nextLine().trim();
-            if (expertise.isEmpty()) {
-                System.out.println("Expertise cannot be empty. Please try again.");
-            }
-        }
-
-        TeamMember member = null;
-        while (member == null) {
-            System.out.print("Enter Member Phone (10 digits): ");
-            String phone = scanner.nextLine().trim();
-            String staffId = "M-" + (System.currentTimeMillis() % 10000);
-            String email = memberName.toLowerCase().replaceAll("\\s+", ".") + "@rescue.lk";
-
-            try {
-                member = new TeamMember(staffId, memberName, phone, email, expertise);
-            } catch (InvalidIncidentException e) {
-                System.out.println("Invalid phone number format! Must contain exactly 10 digits. Please try again.");
-            }
-        }
-
-        team.addMember(member);
-        System.out.printf("%n[Success] Added %s (%s) to %s!%n", memberName, expertise, team.getTeamName());
-    }
-
-    private static RescueTeam selectTeam(Scanner scanner, IncidentManager manager) {
-        List<RescueTeam> teams = manager.getAllTeams();
-        if (teams == null || teams.isEmpty()) {
-            System.out.println("No registered rescue teams found in the system.");
-            return null;
-        }
-
-        System.out.println("Available Teams:");
-        for (int i = 0; i < teams.size(); i++) {
-            System.out.printf("  %d. [%s] %s%n", i + 1, teams.get(i).getTeamId(), teams.get(i).getTeamName());
-        }
-
-        int choice = -1;
-        while (choice < 1 || choice > teams.size()) {
-            System.out.printf("Select a team (1-%d): ", teams.size());
-            String input = scanner.nextLine().trim();
-            try {
-                choice = Integer.parseInt(input);
-                if (choice < 1 || choice > teams.size()) {
-                    System.out.println("Selection out of range. Please choose a valid team number.");
-                }
-            } catch (NumberFormatException e) {
-                System.out.println("Invalid input! Please enter a valid number.");
-            }
-        }
-
-        return teams.get(choice - 1);
     }
 
     private static void handleExportReport(IncidentManager manager) {
-        String filename = "rescue_report.txt";
-        FileManager.generateRescueReport(filename, manager.getAllIncidents());
-        System.out.printf("Report exported to '%s' with %d records.%n",
-                filename, manager.getAllIncidents().size());
+        FileManager.generateRescueReport("rescue_report.txt", manager.getAllIncidents());
+        System.out.println("Report saved to rescue_report.txt");
     }
 }
