@@ -2,8 +2,8 @@ package AnimalSystem.model;
 
 import AnimalSystem.enums.AnimalType;
 import AnimalSystem.enums.TeamStatus;
-
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -27,20 +27,12 @@ public class RescueTeam {
     }
 
     public boolean isAvailable() {
-        if (this.status == TeamStatus.UNAVAILABLE) {
-            return false;
-        }
-        if (this.ongoingIncidents.size() >= this.maxWorkload) {
-            return false;
-        }
-        return true;
+        if (this.status == TeamStatus.UNAVAILABLE) return false;
+        return this.ongoingIncidents.size() < this.maxWorkload;
     }
 
     public void assignIncident(String incidentId) {
-        boolean isValidId = incidentId != null;
-        boolean isAlreadyAssigned = this.ongoingIncidents.contains(incidentId);
-
-        if (isValidId && isAlreadyAssigned == false) {
+        if (incidentId != null && !this.ongoingIncidents.contains(incidentId)) {
             this.ongoingIncidents.add(incidentId);
         }
         if (this.ongoingIncidents.size() >= this.maxWorkload) {
@@ -56,79 +48,45 @@ public class RescueTeam {
     }
 
     public void addSupportedAnimalType(AnimalType type) {
-        if (type != null) {
-            this.supportedAnimalTypes.add(type);
-        }
+        if (type != null) this.supportedAnimalTypes.add(type);
     }
 
     public void addSkill(String skill) {
-        boolean isValidSkill = skill != null && skill.trim().isEmpty() == false;
-        if (isValidSkill) {
-            this.rescueSkills.add(skill.trim());
+        if (skill != null && !skill.trim().isEmpty()) {
+            this.rescueSkills.add(skill.trim().toLowerCase());
         }
     }
 
     public void addEquipment(Equipment equipment) {
-        if (equipment != null) {
-            this.equipmentList.add(equipment);
-        }
+        if (equipment != null) this.equipmentList.add(equipment);
     }
 
     public void addMember(TeamMember member) {
-        if (member != null) {
-            this.members.add(member);
-        }
+        if (member != null) this.members.add(member);
     }
 
     public boolean hasEquipment(String equipmentName) {
-        if (equipmentName == null) {
-            return false;
-        }
+        if (equipmentName == null) return false;
         for (Equipment eq : equipmentList) {
-            if (eq.getName().equalsIgnoreCase(equipmentName)) {
-                return true;
-            }
+            if (eq.getName().equalsIgnoreCase(equipmentName.trim())) return true;
         }
         return false;
     }
 
-    public String getTeamId() {
-        return this.teamId;
+    public boolean hasSkill(String skillName) {
+        if (skillName == null) return false;
+        return rescueSkills.contains(skillName.trim().toLowerCase());
     }
 
-    public String getTeamName() {
-        return this.teamName;
-    }
+    public String getTeamId() { return this.teamId; }
+    public String getTeamName() { return this.teamName; }
+    public int getMaxWorkload() { return this.maxWorkload; }
+    public TeamStatus getStatus() { return this.status; }
+    public void setStatus(TeamStatus status) { this.status = status; }
 
-    public int getMaxWorkload() {
-        return this.maxWorkload;
-    }
-
-    public Set<AnimalType> getSupportedAnimalTypes() {
-        return this.supportedAnimalTypes;
-    }
-
-    public Set<String> getRescueSkills() {
-        return this.rescueSkills;
-    }
-
-    public List<Equipment> getEquipmentList() {
-        return this.equipmentList;
-    }
-
-    public List<TeamMember> getMembers() {
-        return this.members;
-    }
-
-    public List<String> getOngoingIncidents() {
-        return this.ongoingIncidents;
-    }
-
-    public TeamStatus getStatus() {
-        return this.status;
-    }
-
-    public void setStatus(TeamStatus status) {
-        this.status = status;
-    }
+    public Set<AnimalType> getSupportedAnimalTypes() { return Collections.unmodifiableSet(supportedAnimalTypes); }
+    public Set<String> getRescueSkills() { return Collections.unmodifiableSet(rescueSkills); }
+    public List<Equipment> getEquipmentList() { return Collections.unmodifiableList(equipmentList); }
+    public List<TeamMember> getMembers() { return Collections.unmodifiableList(members); }
+    public List<String> getOngoingIncidents() { return Collections.unmodifiableList(ongoingIncidents); }
 }

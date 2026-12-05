@@ -24,7 +24,8 @@ public class TeamMatcher {
             if (!team.isAvailable()) continue;
             if (requiredType != null && !team.getSupportedAnimalTypes().contains(requiredType)) continue;
 
-            // Equipment capability check
+            // Equipment check
+
             boolean hasRequiredEquipment = true;
             for (Equipment required : incident.getToolsNeeded()) {
                 if (!team.hasEquipment(required.getName())) {

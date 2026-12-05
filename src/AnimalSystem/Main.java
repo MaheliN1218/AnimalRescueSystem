@@ -14,12 +14,9 @@ import java.util.logging.SimpleFormatter;
 
 public class Main {
 
-    // Held in a static field so the logger configuration is not garbage collected
     private static final Logger APP_LOGGER = Logger.getLogger("AnimalSystem");
 
-    // ===================== LOGGING =====================
 
-    /** Sends all application logs to rescue_system.log instead of the console menu. */
     private static void setupLogging() {
         try {
             FileHandler handler = new FileHandler("rescue_system.log", true);
@@ -31,16 +28,13 @@ public class Main {
         }
     }
 
-    /** Saves incidents and warns the user if the file could not be written. */
     private static void saveIncidents(IncidentManager manager) {
         if (!FileManager.saveAllIncidentsToCSV("incidents.csv", manager.getAllIncidents())) {
             System.err.println("[File Error] Could not save incidents.csv. See rescue_system.log for details.");
         }
     }
 
-    // ===================== INPUT HELPERS =====================
 
-    /** Keeps asking until the user enters something non-blank. */
     private static String readRequired(Scanner scanner, String prompt) {
         while (true) {
             System.out.print(prompt);
@@ -50,13 +44,11 @@ public class Main {
         }
     }
 
-    /** Blank is allowed here (only used for explicitly optional fields). */
     private static String readOptional(Scanner scanner, String prompt) {
         System.out.print(prompt);
         return scanner.nextLine().trim();
     }
 
-    /** Keeps asking until the input is one of the valid options (case-insensitive). */
     private static String readChoice(Scanner scanner, String prompt, String... valid) {
         while (true) {
             String input = readRequired(scanner, prompt);
@@ -67,7 +59,6 @@ public class Main {
         }
     }
 
-    /** Keeps asking until the user enters a whole number between min and max (inclusive). */
     private static int readIntInRange(Scanner scanner, String prompt, int min, int max) {
         while (true) {
             String input = readRequired(scanner, prompt);
@@ -81,12 +72,10 @@ public class Main {
         }
     }
 
-    /** Keeps asking until the user enters a whole number >= min. */
     private static int readRequiredInt(Scanner scanner, String prompt, int min) {
         return readIntInRange(scanner, prompt, min, Integer.MAX_VALUE);
     }
 
-    /** Keeps asking until the user enters exactly 10 digits. */
     private static String readPhone(Scanner scanner, String prompt) {
         while (true) {
             String input = readRequired(scanner, prompt);
@@ -95,7 +84,6 @@ public class Main {
         }
     }
 
-    // ===================== MAIN =====================
 
     public static void main(String[] args) {
         setupLogging();
@@ -108,9 +96,9 @@ public class Main {
 
         boolean running = true;
         while (running) {
-            System.out.println("\n=========================================");
-            System.out.println("  URBAN WILDLIFE RESCUE MAIN MENU        ");
-            System.out.println("=========================================");
+
+            System.out.println("  URBAN WILDLIFE RESCUE \n MAIN MENU        ");
+
             System.out.println("1. Incident Reporter");
             System.out.println("2. Team Coordinator");
             System.out.println("3. Rescue Team");
@@ -152,7 +140,6 @@ public class Main {
             System.out.println("2. No (Public Citizen)");
             boolean isStaff = readChoice(scanner, "Choice (1-2): ", "1", "2").equals("1");
 
-            // Re-asks name + phone if the Reporter constructor rejects them
             Reporter reporter;
             while (true) {
                 String rName = readRequired(scanner, "Reporter Name: ");
@@ -184,7 +171,6 @@ public class Main {
                 default -> AnimalCondition.DISPLACED;
             };
 
-            // Re-asks location + count + emergency if the RescueIncident constructor rejects them
             RescueIncident incident;
             while (true) {
                 String location = readRequired(scanner, "Enter location: ");
@@ -200,7 +186,6 @@ public class Main {
 
             incident.setCondition(condition);
             incident.addInvolvedAnimal(new Animal("A-" + incId, species, type));
-            // OPTIONAL: blank allowed
             String eqInput = readOptional(scanner, "Required special equipment (comma separated, e.g. Net, Cage, or leave blank): ");
             if (!eqInput.isEmpty()) {
                 int eqIdx = 1;
@@ -278,7 +263,6 @@ public class Main {
 
     private static void handleRegisterNewTeam(Scanner scanner, IncidentManager manager) {
         try {
-            // Team ID must be unique
             String id;
             while (true) {
                 id = readRequired(scanner, "Team ID (e.g. T-01): ");
@@ -286,7 +270,6 @@ public class Main {
                 System.out.println("[Error] A team with ID '" + id + "' already exists. Please enter a different ID.");
             }
 
-            // Re-asks name + capacity if the RescueTeam constructor rejects them
             RescueTeam team;
             String name;
             while (true) {
@@ -313,7 +296,6 @@ public class Main {
                     case "6" -> addingTypes = false;
                 }
             }
-            // OPTIONAL: blank allowed
             String skInput = readOptional(scanner, "Enter Rescue Skill (comma separated, e.g. extraction, first aid, or leave blank): ");
             if (!skInput.isEmpty()) {
                 for (String sk : skInput.split("[,;]")) {
@@ -321,7 +303,6 @@ public class Main {
                 }
             }
 
-            // Re-asks member details if the TeamMember constructor rejects them
             while (true) {
                 String mName = readRequired(scanner, "Member Name: ");
                 String mPhone = readPhone(scanner, "Member Phone (10 digits): ");
@@ -388,7 +369,6 @@ public class Main {
     }
 
     private static void handleAssignTeam(Scanner scanner, IncidentManager manager, RescueCoordinator coordinator) {
-        // Refresh priority scores for all pending incidents in parallel before listing them
         manager.recalculatePrioritiesConcurrently();
         List<RescueIncident> pending = manager.getAllPendingIncidents();
         if (pending.isEmpty()) {
@@ -485,7 +465,6 @@ public class Main {
             }
         }
 
-        // Keep asking until the incident belongs to this team (or user types 'b')
         RescueIncident inc;
         while (true) {
             inc = promptForIncident(scanner, manager);
