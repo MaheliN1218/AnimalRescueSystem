@@ -1,15 +1,16 @@
 package AnimalSystem.model;
 
 import AnimalSystem.enums.IncidentStatus;
+import AnimalSystem.exception.InvalidIncidentException;
+import AnimalSystem.exception.TeamAssignException;
 import AnimalSystem.manager.IncidentManager;
 
 public class RescueCoordinator extends User {
-
     private String staffId;
     private IncidentManager manager;
 
-    public RescueCoordinator(String staffId, String name, String phoneNumber, String email) {
-        super(staffId, name, phoneNumber, email);
+    public RescueCoordinator(String staffId, String name, String phoneNumber) {
+        super(staffId, name, phoneNumber);
         this.staffId = staffId;
     }
 
@@ -17,40 +18,28 @@ public class RescueCoordinator extends User {
         this.manager = manager;
     }
 
-    public boolean assignTeam(String incidentId, String teamId) {
+    public boolean assignTeam(String incidentId, String teamId) throws TeamAssignException {
         if (manager == null) {
-            return false;
+            throw new TeamAssignException("IncidentManager service is not linked.");
         }
-
-        RescueIncident incident = manager.getIncident(incidentId);
         RescueTeam team = manager.getTeam(teamId);
-
-        if (incident == null || team == null || !team.isAvailable()) {
-            return false;
+        if (team == null) {
+            throw new TeamAssignException("Team [" + teamId + "] does not exist.");
         }
-
-        incident.assignTeam(team);
-        team.assignIncident(incidentId);
-        return true;
+        return manager.assignTeamToIncident(incidentId, team);
     }
 
-    public void updateIncidentStatus(String incidentId, IncidentStatus status) {
+    public boolean updateIncidentStatus(String incidentId, IncidentStatus status) throws InvalidIncidentException {
         if (manager == null) {
-            return;
+            throw new InvalidIncidentException("IncidentManager service is not linked.");
         }
-
-        RescueIncident incident = manager.getIncident(incidentId);
-        if (incident != null) {
-            incident.updateStatus(status);
-        }
+        return manager.updateIncidentStatus(incidentId, status);
     }
 
-    public String getStaffId() {
-        return staffId;
-    }
+    public String getStaffId() { return staffId; }
 
     @Override
     public String getContactDetails() {
-        return getName() + ":\n" + getPhoneNumber() + "\n" + getEmail();
+        return getName() + ":\n" + getPhoneNumber() + "\n";
     }
 }
