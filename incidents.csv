@@ -1,0 +1,11 @@
+incidentId,animalCount,location,isEmergency,condition,species,animalType,status,teamId,reporterId,reporterName,reporterPhone,isStaff,toolsNeeded
+INC-1,2,Negombo main road,true,INJURED,Eagle,BIRD,PENDING,,R-1,Demo Reporter A,0700000011,false,Net;First Aid Kit
+INC-2,1,Colombo drain,true,TRAPPED,Python,REPTILE,PENDING,,R-2,Demo Reporter B,0700000012,true,Snake Hook;Gloves
+INC-3,1,Gampaha residential garden,false,DISPLACED,Monitor lizard,REPTILE,PENDING,,R-3,Demo Reporter C,0700000013,false,Gloves
+INC-4,3,Negombo park,false,ABANDONED,Monkey,MAMMAL,PENDING,,R-4,Demo Reporter D,0700000014,false,Cage
+INC-5,5,Colombo canal,true,INJURED,Egret,BIRD,PENDING,,R-5,Demo Reporter E,0700000015,true,Net;First Aid Kit
+INC-6,1,Negombo tree,false,TRAPPED,Parrot,BIRD,ASSIGNED,T-1,R-6,Demo Reporter F,0700000016,false,Net
+INC-7,1,Gampaha main road,true,INJURED,Monkey,MAMMAL,IN_PROGRESS,T-5,R-7,Demo Reporter G,0700000017,true,First Aid Kit
+INC-8,1,Colombo park,false,DISPLACED,Tortoise,REPTILE,RESOLVED,T-2,R-8,Demo Reporter H,0700000018,false,Gloves
+INC-9,1,Negombo garden,false,ABANDONED,Frog,AMPHIBIAN,CANCELLED,,R-9,Demo Reporter I,0700000019,false,Cage
+INC-10,1,Gampaha river,true,TRAPPED,Crocodile,REPTILE,PENDING,,R-10,Demo Reporter J,0700000020,true,Heavy Rescue Crane

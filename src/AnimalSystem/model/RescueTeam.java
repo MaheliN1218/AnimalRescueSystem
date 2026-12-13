@@ -20,7 +20,11 @@ public class RescueTeam {
     private TeamStatus status;
 
     public RescueTeam(String teamId, String teamName, int maxWorkload, TeamStatus status) {
+        if (teamId == null || !teamId.matches("T-[1-9][0-9]*")) {
+            throw new IllegalArgumentException("Invalid Team ID. Use T-1 format.");
+        }
         this.teamId = teamId;
+
         this.teamName = teamName;
         this.maxWorkload = maxWorkload;
         this.status = status;

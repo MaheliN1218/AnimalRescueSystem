@@ -1,0 +1,7 @@
+teamId,teamName,maxWorkload,status,supportedTypes,equipment,members,rescueSkills
+T-1,Avian Rescue,3,AVAILABLE,BIRD,Net:Capture;Cage:Transport;First Aid Kit:Medical,Demo Member A:0700000001:Bird rescue,first aid;extraction;handling;relocation
+T-2,Reptile Rescue,2,AVAILABLE,REPTILE,Snake Hook:Capture;Gloves:Safety;Cage:Transport,Demo Member B:0700000002:Reptile rescue,handling;extraction;relocation;first aid
+T-3,Mammal Rescue,2,AVAILABLE,MAMMAL,Net:Capture;Cage:Transport;First Aid Kit:Medical,Demo Member C:0700000003:Mammal rescue,first aid;relocation;handling;extraction
+T-4,General Wildlife Rescue,4,AVAILABLE,BIRD;REPTILE;MAMMAL;AMPHIBIAN;OTHER,Net:Capture;Cage:Transport;Gloves:Safety;First Aid Kit:Medical;Snake Hook:Capture,Demo Member D:0700000004:Wildlife rescue,first aid;extraction;relocation;handling
+T-5,Emergency Response,1,ASSIGNED,MAMMAL;BIRD,Net:Capture;First Aid Kit:Medical;Cage:Transport,Demo Member E:0700000005:Emergency rescue,first aid;extraction
+T-6,Reserve Team,2,UNAVAILABLE,BIRD;MAMMAL,Net:Capture;Cage:Transport,Demo Member F:0700000006:Animal handling,handling;relocation

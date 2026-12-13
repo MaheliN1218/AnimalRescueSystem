@@ -145,7 +145,7 @@ public class Main {
                 String rName = readRequired(scanner, "Reporter Name: ");
                 String rPhone = readPhone(scanner, "Reporter Phone (10 digits): ");
                 try {
-                    reporter = new Reporter("REP-" + incId, rName, rPhone, isStaff);
+                    reporter = new Reporter("R-" + incId.replace("INC-",""), rName, rPhone, isStaff);
                     break;
                 } catch (InvalidIncidentException e) {
                     System.out.println("[Error] " + e.getMessage() + " Please try again.");
@@ -243,7 +243,7 @@ public class Main {
 
     private static RescueTeam promptForTeam(Scanner scanner, IncidentManager manager) {
         while (true) {
-            String teamId = readRequired(scanner, "Enter Team ID (e.g. T-01, or 'b' to go back): ");
+            String teamId = readRequired(scanner, "Enter Team ID (e.g. T-1, or 'b' to go back): ");
             if (teamId.equalsIgnoreCase("b")) return null;
             RescueTeam team = manager.getTeam(teamId);
             if (team != null) return team;
@@ -264,10 +264,19 @@ public class Main {
     private static void handleRegisterNewTeam(Scanner scanner, IncidentManager manager) {
         try {
             String id;
+
             while (true) {
-                id = readRequired(scanner, "Team ID (e.g. T-01): ");
-                if (manager.getTeam(id) == null) break;
-                System.out.println("[Error] A team with ID '" + id + "' already exists. Please enter a different ID.");
+                id = readRequired(scanner, "Team ID (e.g. T-1): ");
+
+                if (!id.matches("T-[1-9][0-9]*")) {
+                    System.out.println("[Error] Invalid Team ID. Use T-1 format.");
+                }
+                else if (manager.getTeam(id) != null) {
+                    System.out.println("[Error] Team ID already exists.");
+                }
+                else {
+                    break;
+                }
             }
 
             RescueTeam team;
