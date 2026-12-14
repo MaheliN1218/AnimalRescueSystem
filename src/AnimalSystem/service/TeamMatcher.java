@@ -8,7 +8,6 @@ import AnimalSystem.model.RescueIncident;
 import AnimalSystem.model.RescueTeam;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 public class TeamMatcher {
@@ -49,7 +48,7 @@ public class TeamMatcher {
         }
 
         // Rank teams by workload (teams with fewer active incidents first)
-        suitable.sort(Comparator.comparingInt(t -> t.getOngoingIncidents().size()));
+        suitable.sort((a, b) -> Integer.compare(a.getOngoingIncidents().size(), b.getOngoingIncidents().size()));
         return suitable;
     }
 

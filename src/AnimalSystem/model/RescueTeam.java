@@ -2,13 +2,15 @@ package AnimalSystem.model;
 
 import AnimalSystem.enums.AnimalType;
 import AnimalSystem.enums.TeamStatus;
+import AnimalSystem.service.Assignable;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-public class RescueTeam {
+public class RescueTeam implements Assignable {
     private String teamId;
     private String teamName;
     private int maxWorkload;

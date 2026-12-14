@@ -6,31 +6,16 @@ import AnimalSystem.exception.TeamAssignException;
 import AnimalSystem.manager.FileManager;
 import AnimalSystem.manager.IncidentManager;
 import AnimalSystem.model.*;
-import java.io.IOException;
 import java.util.*;
-import java.util.logging.FileHandler;
-import java.util.logging.Logger;
-import java.util.logging.SimpleFormatter;
 
 public class Main {
 
-    private static final Logger APP_LOGGER = Logger.getLogger("AnimalSystem");
 
 
-    private static void setupLogging() {
-        try {
-            FileHandler handler = new FileHandler("rescue_system.log", true);
-            handler.setFormatter(new SimpleFormatter());
-            APP_LOGGER.addHandler(handler);
-            APP_LOGGER.setUseParentHandlers(false);
-        } catch (IOException e) {
-            System.err.println("[Warning] Could not create log file: " + e.getMessage());
-        }
-    }
 
     private static void saveIncidents(IncidentManager manager) {
         if (!FileManager.saveAllIncidentsToCSV("incidents.csv", manager.getAllIncidents())) {
-            System.err.println("[File Error] Could not save incidents.csv. See rescue_system.log for details.");
+            System.err.println("[File Error] Could not save incidents.csv.");
         }
     }
 
@@ -86,7 +71,6 @@ public class Main {
 
 
     public static void main(String[] args) {
-        setupLogging();
         IncidentManager manager = new IncidentManager();
         RescueCoordinator coordinator = new RescueCoordinator("COORD-01", "Chief Coordinator", "0771112233");
         coordinator.setIncidentManager(manager);
@@ -250,6 +234,7 @@ public class Main {
             System.out.println("[Error] Team not found for ID '" + teamId + "'. Try again.");
         }
     }
+
 
     private static RescueIncident promptForIncident(Scanner scanner, IncidentManager manager) {
         while (true) {
