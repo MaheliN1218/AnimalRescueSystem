@@ -9,12 +9,9 @@ import java.io.*;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.logging.Level;
-import java.util.logging.Logger;
-import java.util.stream.Collectors;
 
 public class FileManager {
-    private static final Logger LOGGER = Logger.getLogger(FileManager.class.getName());
+
 
     public static boolean saveAllIncidentsToCSV(String filePath, List<RescueIncident> incidents) {
         try (PrintWriter writer = new PrintWriter(new FileWriter(filePath))) {
@@ -24,7 +21,10 @@ public class FileManager {
                 String animalType = inc.getInvolvedAnimals().isEmpty() ? "OTHER" : inc.getInvolvedAnimals().get(0).getType().name();
                 String teamId = inc.getAssignedTeam() != null ? inc.getAssignedTeam().getTeamId() : "";
                 Reporter r = inc.getReporter();
-                List<String> tools = inc.getToolsNeeded().stream().map(Equipment::getName).collect(Collectors.toList());
+                List<String> tools = new ArrayList<>();
+                for (Equipment item : inc.getToolsNeeded()) {
+                    tools.add(item.getName());
+                }
                 String toolsStr = String.join(";", tools);
                 writer.printf("%s,%d,\"%s\",%b,%s,\"%s\",%s,%s,%s,%s,\"%s\",%s,%b,\"%s\"%n",
                         inc.getIncidentId(),
@@ -44,7 +44,7 @@ public class FileManager {
             }
             return true;
         } catch (IOException e) {
-            LOGGER.log(Level.SEVERE, "Failed to save incidents CSV: " + e.getMessage(), e);
+            System.err.println("Failed to save incidents CSV: " + e.getMessage());
             return false;
         }
     }
@@ -115,11 +115,11 @@ public class FileManager {
                     }
                     count++;
                 } catch (Exception e) {
-                    LOGGER.log(Level.WARNING, "Skipped invalid CSV incident row: " + e.getMessage());
+                    System.err.println("Skipped invalid CSV incident row: " + e.getMessage());
                 }
             }
         } catch (IOException e) {
-            LOGGER.log(Level.SEVERE, "Error reading CSV file: " + e.getMessage(), e);
+            System.err.println("Error reading CSV file: " + e.getMessage());
         }
         return count;
     }
@@ -128,9 +128,18 @@ public class FileManager {
         try (PrintWriter writer = new PrintWriter(new FileWriter(filePath))) {
             writer.println("teamId,teamName,maxWorkload,status,supportedTypes,equipment,members,rescueSkills");
             for (RescueTeam team : teams) {
-                List<String> typeNames = team.getSupportedAnimalTypes().stream().map(Enum::name).collect(Collectors.toList());
-                List<String> eqItems = team.getEquipmentList().stream().map(eq -> eq.getName() + ":" + eq.getCategory()).collect(Collectors.toList());
-                List<String> memItems = team.getMembers().stream().map(m -> m.getName() + ":" + m.getPhoneNumber() + ":" + m.getExpertise()).collect(Collectors.toList());
+                List<String> typeNames = new ArrayList<>();
+                for (AnimalType type : team.getSupportedAnimalTypes()) {
+                    typeNames.add(type.name());
+                }
+                List<String> eqItems = new ArrayList<>();
+                for (Equipment eq : team.getEquipmentList()) {
+                    eqItems.add(eq.getName() + ":" + eq.getCategory());
+                }
+                List<String> memItems = new ArrayList<>();
+                for (TeamMember m : team.getMembers()) {
+                    memItems.add(m.getName() + ":" + m.getPhoneNumber() + ":" + m.getExpertise());
+                }
                 List<String> skills = new ArrayList<>(team.getRescueSkills());
                 writer.printf("%s,\"%s\",%d,%s,\"%s\",\"%s\",\"%s\",\"%s\"%n",
                         escapeCsv(team.getTeamId()),
@@ -143,7 +152,7 @@ public class FileManager {
                         escapeCsv(String.join(";", skills)));
             }
         } catch (IOException e) {
-            LOGGER.log(Level.SEVERE, "Failed to save teams to CSV: " + e.getMessage(), e);
+            System.err.println("Failed to save teams to CSV: " + e.getMessage());
         }
     }
 
@@ -196,11 +205,11 @@ public class FileManager {
                     manager.registerTeam(team);
                     count++;
                 } catch (Exception e) {
-                    LOGGER.log(Level.WARNING, "Skipped invalid team row: " + e.getMessage());
+                    System.err.println("Skipped invalid team row: " + e.getMessage());
                 }
             }
         } catch (IOException e) {
-            LOGGER.log(Level.SEVERE, "Error reading teams CSV: " + e.getMessage(), e);
+            System.err.println("Error reading teams CSV: " + e.getMessage());
         }
         return count;
     }
@@ -210,19 +219,23 @@ public class FileManager {
             writer.println("==========================================================================");
             writer.println("               URBAN WILDLIFE RESCUE SYSTEM REPORT                       ");
             writer.println("==========================================================================");
-            Comparator<RescueIncident> priorityOrder = Comparator.comparingInt(RescueIncident::getPriorityScore).reversed();
-            List<RescueIncident> pending = incidents.stream()
-                    .filter(i -> i.getStatus() == IncidentStatus.REPORTED || i.getStatus() == IncidentStatus.PENDING)
-                    .sorted(priorityOrder)
-                    .collect(Collectors.toList());
-            List<RescueIncident> active = incidents.stream()
-                    .filter(i -> i.getStatus() == IncidentStatus.ASSIGNED || i.getStatus() == IncidentStatus.IN_PROGRESS)
-                    .sorted(priorityOrder)
-                    .collect(Collectors.toList());
-            List<RescueIncident> completed = incidents.stream()
-                    .filter(i -> i.getStatus() == IncidentStatus.RESOLVED || i.getStatus() == IncidentStatus.CANCELLED)
-                    .sorted(priorityOrder)
-                    .collect(Collectors.toList());
+            List<RescueIncident> pending = new ArrayList<>();
+            List<RescueIncident> active = new ArrayList<>();
+            List<RescueIncident> completed = new ArrayList<>();
+            for (RescueIncident inc : incidents) {
+                IncidentStatus status = inc.getStatus();
+                if (status == IncidentStatus.REPORTED || status == IncidentStatus.PENDING) {
+                    pending.add(inc);
+                } else if (status == IncidentStatus.ASSIGNED || status == IncidentStatus.IN_PROGRESS) {
+                    active.add(inc);
+                } else if (status == IncidentStatus.RESOLVED || status == IncidentStatus.CANCELLED) {
+                    completed.add(inc);
+                }
+            }
+            Comparator<RescueIncident> priorityOrder = (a, b) -> Integer.compare(b.getPriorityScore(), a.getPriorityScore());
+            pending.sort(priorityOrder);
+            active.sort(priorityOrder);
+            completed.sort(priorityOrder);
             writer.printf("%n[SECTION 1: PENDING / UNASSIGNED INCIDENTS (%d total)]%n", pending.size());
             writer.println("--------------------------------------------------------------------------");
             if (pending.isEmpty()) writer.println("No pending incidents.");
@@ -247,7 +260,7 @@ public class FileManager {
                         inc.getIncidentId(), inc.getStatus(), teamName, inc.getLocation());
             }
         } catch (IOException e) {
-            LOGGER.log(Level.SEVERE, "Failed to generate report: " + e.getMessage(), e);
+            System.err.println("Failed to generate report: " + e.getMessage());
         }
     }
 

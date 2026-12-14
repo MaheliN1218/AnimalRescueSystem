@@ -11,11 +11,9 @@ import AnimalSystem.service.TeamMatcher;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.logging.Logger;
-import java.util.stream.Collectors;
 
 public class IncidentManager {
-    private static final Logger LOGGER = Logger.getLogger(IncidentManager.class.getName());
+
 
     private final Map<String, RescueIncident> incidents = Collections.synchronizedMap(new LinkedHashMap<>());
     private final Map<String, RescueTeam> teams = Collections.synchronizedMap(new LinkedHashMap<>());
@@ -23,12 +21,12 @@ public class IncidentManager {
     private final AtomicInteger incidentIdCounter = new AtomicInteger(0);
 
     private InvalidIncidentException invalid(String message) {
-        LOGGER.warning(message);
+        System.err.println(message);
         return new InvalidIncidentException(message);
     }
 
     private TeamAssignException assignError(String message) {
-        LOGGER.warning(message);
+        System.err.println(message);
         return new TeamAssignException(message);
     }
 
@@ -59,8 +57,6 @@ public class IncidentManager {
             incident.updateStatus(IncidentStatus.PENDING);
         }
         incidents.put(incident.getIncidentId(), incident);
-        LOGGER.info(String.format("Incident %s registered (priority %s, score %d)",
-                incident.getIncidentId(), incident.getPriorityLevel(), incident.getPriorityScore()));
     }
 
     public String nextIncidentId() {
@@ -91,37 +87,47 @@ public class IncidentManager {
             throw invalid("Team workload capacity must be at least 1.");
         }
         teams.put(team.getTeamId(), team);
-        LOGGER.info("Team " + team.getTeamId() + " registered.");
     }
 
     public List<RescueTeam> findSuitableTeamsConcurrently(RescueIncident incident) {
         if (incident == null) return Collections.emptyList();
         List<RescueTeam> allTeams = getAllTeams();
-        List<CompletableFuture<RescueTeam>> futures = allTeams.stream()
-                .map(team -> CompletableFuture.supplyAsync(() -> {
-                    List<RescueTeam> singleList = TeamMatcher.findSuitableTeams(incident, List.of(team));
-                    return singleList.isEmpty() ? null : singleList.get(0);
-                }))
-                .collect(Collectors.toList());
-        return futures.stream()
-                .map(CompletableFuture::join)
-                .filter(Objects::nonNull)
-                .sorted(Comparator.comparingInt(t -> t.getOngoingIncidents().size()))
-                .collect(Collectors.toList());
+        List<CompletableFuture<RescueTeam>> futures = new ArrayList<>();
+        for (RescueTeam team : allTeams) {
+            // Start a separate matching task for each team.
+            CompletableFuture<RescueTeam> future = CompletableFuture.supplyAsync(() -> {
+                List<RescueTeam> matches = TeamMatcher.findSuitableTeams(incident, List.of(team));
+                if (matches.isEmpty()) return null;
+                return matches.get(0);
+            });
+            futures.add(future);
+        }
+        List<RescueTeam> suitable = new ArrayList<>();
+        // Wait for every task and collect matching teams.
+        for (CompletableFuture<RescueTeam> future : futures) {
+            RescueTeam team = future.join();
+            if (team != null) suitable.add(team);
+        }
+        suitable.sort((a, b) -> Integer.compare(a.getOngoingIncidents().size(), b.getOngoingIncidents().size()));
+        return suitable;
     }
 
     public void recalculatePrioritiesConcurrently() {
         List<RescueIncident> pending = getAllPendingIncidents();
-        List<CompletableFuture<Void>> futures = pending.stream()
-                .map(inc -> CompletableFuture.runAsync(() -> {
-                    try {
-                        priorityCalculator.evaluate(inc);
-                    } catch (InvalidIncidentException e) {
-                        LOGGER.warning("Priority recalculation skipped for " + inc.getIncidentId() + ": " + e.getMessage());
-                    }
-                }))
-                .collect(Collectors.toList());
-        futures.forEach(CompletableFuture::join);
+        List<CompletableFuture<Void>> futures = new ArrayList<>();
+        for (RescueIncident inc : pending) {
+            CompletableFuture<Void> future = CompletableFuture.runAsync(() -> {
+                try {
+                    priorityCalculator.evaluate(inc);
+                } catch (InvalidIncidentException e) {
+                    System.err.println("Priority recalculation skipped for " + inc.getIncidentId() + ": " + e.getMessage());
+                }
+            });
+            futures.add(future);
+        }
+        for (CompletableFuture<Void> future : futures) {
+            future.join();
+        }
     }
 
     public synchronized boolean assignTeamToIncident(String incidentId, RescueTeam team) throws TeamAssignException {
@@ -142,7 +148,6 @@ public class IncidentManager {
 
         incident.assignTeam(team);
         team.assignIncident(incidentId);
-        LOGGER.info("Team " + team.getTeamId() + " assigned to incident " + incidentId);
         return true;
     }
 
@@ -157,7 +162,6 @@ public class IncidentManager {
             if (currentTeam != null) currentTeam.completeIncident(incidentId);
             incident.setAssignedTeamDirectly(null);
             incident.updateStatus(IncidentStatus.PENDING);
-            LOGGER.info("Incident " + incidentId + " returned to PENDING.");
             return true;
         }
 
@@ -169,7 +173,6 @@ public class IncidentManager {
         if (newStatus.isTerminal() && incident.getAssignedTeam() != null) {
             incident.getAssignedTeam().completeIncident(incidentId);
         }
-        LOGGER.info(String.format("Incident %s status changed %s -> %s", incidentId, currentStatus, newStatus));
         return true;
     }
 
@@ -179,7 +182,7 @@ public class IncidentManager {
     public List<RescueIncident> getAllIncidents() {
         synchronized (incidents) {
             List<RescueIncident> list = new ArrayList<>(incidents.values());
-            list.sort(Comparator.comparingInt(RescueIncident::getPriorityScore).reversed());
+            list.sort((a, b) -> Integer.compare(b.getPriorityScore(), a.getPriorityScore()));
             return list;
         }
     }
@@ -192,7 +195,7 @@ public class IncidentManager {
             for (RescueIncident i : incidents.values()) {
                 if (i.isPending()) pending.add(i);
             }
-            pending.sort(Comparator.comparingInt(RescueIncident::getPriorityScore).reversed());
+            pending.sort((a, b) -> Integer.compare(b.getPriorityScore(), a.getPriorityScore()));
             return pending;
         }
     }
